@@ -4,6 +4,7 @@
 #include "KWGondolaLift.h"
 #include "KWForest.h"
 #include "KWCrowd.h"
+#include "KWTerrain.h"
 #include "KWSound.h"
 #include "Camera/CameraActor.h"
 #include "GameFramework/PlayerController.h"
@@ -60,6 +61,21 @@ void AKWGameMode::EnsureWorld()
 
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// Gelaende: liegt im Level schon eine Landscape (Editor-Import), wird sie benutzt, sonst wird es jetzt gebaut
+	bool bHasLandscape = false;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->GetClass()->GetName().Contains(TEXT("Landscape"))) { bHasLandscape = true; break; }
+	}
+	if (!bHasLandscape)
+	{
+		Terrain = GetWorld()->SpawnActor<AKWTerrain>(AKWTerrain::StaticClass(), FTransform::Identity, P);
+		if (!Terrain->Build(Data))
+		{
+			WorldError = TEXT("Content/KampenwandData/heightmap_2017.r16 fehlt");
+			return;
+		}
+	}
 	Track = GetWorld()->SpawnActor<AKWTrack>(AKWTrack::StaticClass(), FTransform::Identity, P);
 	Track->Build(Data);
 	Gondola = GetWorld()->SpawnActor<AKWGondolaLift>(AKWGondolaLift::StaticClass(), FTransform::Identity, P);

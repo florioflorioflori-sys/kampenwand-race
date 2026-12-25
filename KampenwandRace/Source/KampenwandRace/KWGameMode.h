@@ -9,6 +9,7 @@ class AKWBike;
 class AKWGondolaLift;
 class AKWForest;
 class AKWCrowd;
+class AKWTerrain;
 class AKWSound;
 class ACameraActor;
 
@@ -55,6 +56,7 @@ private:
 	UPROPERTY() AKWGondolaLift* Gondola = nullptr;
 	UPROPERTY() AKWForest* Forest = nullptr;
 	UPROPERTY() AKWCrowd* Crowd = nullptr;
+	UPROPERTY() AKWTerrain* Terrain = nullptr;
 	UPROPERTY() AKWSound* Sound = nullptr;
 	UPROPERTY() ACameraActor* CeremonyCam = nullptr;
 	UPROPERTY() TArray<AKWBike*> Bikes;

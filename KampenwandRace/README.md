@@ -25,30 +25,30 @@ gegen fünf KI-Fahrer. Gelände, Strecke, Sprünge und Gondelbahn kommen aus den
 Bike, Fahrer und Bäume sind vorerst aus Grundformen gebaut, damit das Projekt ohne fremde Assets läuft.
 Sie lassen sich später durch Modelle aus Fab (z. B. kostenlose Megascans-Bäume) ersetzen.
 
-## Einrichten (einmalig, Windows)
+## Spielen ohne Editor
 
-Voraussetzung: Epic Games Launcher mit **Unreal Engine 5.9** (im Projekt voreingestellt, ältere 5.x-Versionen gehen nach Umstellen der Engine-Version ebenfalls) und **Visual Studio 2022**
-mit den Workloads „Spieleentwicklung mit C++“ und „Desktopentwicklung mit C++“.
+Das gepackte Spiel startet per Doppelklick auf `KampenwandRace.exe`. Es braucht weder den Unreal Editor
+noch ein von Hand gebautes Level: Das Gelände entsteht beim Start aus `Content/KampenwandData/heightmap_2017.r16`.
+`Esc` beendet das Spiel.
 
-1. **Projekt holen:** Ordner `KampenwandRace` in einen kurzen Pfad ohne Umlaute legen, z. B. `C:\Spiele\KampenwandRace`.
-2. **Bauen:** Doppelklick auf `KampenwandRace.uproject`.
-   - Fragt UE nach der Engine-Version: die installierte wählen.
-   - Bei „Module fehlen … jetzt neu erstellen?“ auf **Ja**. Das erste Kompilieren dauert ein paar Minuten.
-   - Klappt das nicht: Rechtsklick auf die `.uproject` → *Weitere Optionen* → **Generate Visual Studio project files**,
-     dann `KampenwandRace.sln` öffnen und oben **Erstellen → Projektmappe erstellen** (Konfiguration *Development Editor*).
-3. **Leeres Level:** *Datei → Neues Level → Leeres Level* (nicht „Open World“).
-4. **Gelände importieren:** Landschaftsmodus (`Umschalt+2`) → *Verwalten → Neu* → **Aus Datei importieren**
-   - Heightmap-Datei: `RawData/Kampenwand_Heightmap_2017.png`
-   - Position: **X 0, Y 0, Z 50040,3**
-   - Skalierung: **X 198,4127, Y 198,4127, Z 194,2981**
-   - Abschnitts- und Komponentengröße so lassen, wie UE sie aus der Datei vorschlägt (2017 × 2017), dann **Importieren**.
-5. **Material und Ausrichtung:** *Werkzeuge → Python-Skript ausführen…* → `Content/Python/kampenwand_setup.py`.
-   Das Skript baut das Geländematerial (Wiese, Alm, Fels, Erdtrail) und setzt die Landscape exakt auf die Position,
-   auf die Strecke, Bäume und Gondelbahn berechnet sind.
-6. **Speichern:** `Strg+S` → `Content/Maps/` → Name **Kampenwand**.
-7. **Losfahren:** `Alt+P` (oder grüner Play-Knopf).
+## Im Editor öffnen (Windows)
 
-Licht, Himmel, Wolken und Nebel setzt das Spiel selbst, wenn das Level keine hat.
+Voraussetzung: **Unreal Engine 5.9** und **Visual Studio 2022 ab 17.14** mit den C++-Workloads.
+
+1. Doppelklick auf `KampenwandRace.uproject`, bei „Module fehlen … neu erstellen?“ auf **Ja**.
+2. `Alt+P` (grüner Play-Knopf). Das Projekt startet in einem leeren Level und baut Gelände, Strecke, Wald,
+   Gondelbahn, Publikum, Licht und Himmel selbst.
+
+Das Geländematerial `/Game/Kampenwand/M_Kampenwand_Gelaende` erzeugt `Content/Python/kampenwand_setup.py`
+(*Werkzeuge → Python-Skript ausführen…* oder per Kommandozeile mit `-run=pythonscript`). Fehlt es, ist das Gelände einfarbig grün.
+
+Wer lieber mit einer echten Landscape arbeitet: Heightmap `RawData/Kampenwand_Heightmap_2017.png` importieren
+(Position **X −200000, Y −200000, Z 50040,3**, Skalierung **198,4127 / 198,4127 / 194,2981**). Liegt eine Landscape im Level,
+benutzt das Spiel sie und baut kein eigenes Gelände.
+
+## Packen
+
+`RunUAT.bat BuildCookRun -project=…\KampenwandRace.uproject -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory=…`
 
 ## Steuerung
 
@@ -63,6 +63,7 @@ Licht, Himmel, Wolken und Nebel setzt das Spiel selbst, wenn das Level keine hat
 | Musik an/aus | M | – |
 | Vorspann überspringen | Leertaste | A |
 | Neues Rennen | Enter | Start |
+| Spiel beenden | Esc | – |
 
 ## Aufbau
 
@@ -78,6 +79,7 @@ KampenwandRace/
     KWBike         Fahrphysik, Federung, Reifen, Fahrer-Masse-Feder, IK, KI
     KWTrack        Spline, Absperrband, Kicker, Start/Ziel
     KWGondolaLift  Kampenwandbahn mit Stützen und Kabinen
+    KWTerrain      Gelände zur Laufzeit aus der Höhenkarte
     KWForest       Wald
     KWCrowd        Zuschauer, Filmer, Gämsen, Zielbereich, Podest, Siegerehrung
     KWSound        Musik und Geräusche (synthetisch)

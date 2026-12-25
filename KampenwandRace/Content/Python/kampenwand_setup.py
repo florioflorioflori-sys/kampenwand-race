@@ -146,7 +146,10 @@ def main():
     unreal.EditorAssetLibrary.make_directory(DEST)
     tex = import_mask()
     mat = build_material(tex)
-    place_landscape(mat)
+    try:
+        place_landscape(mat)
+    except Exception as e:  # ohne offenes Level (Kommandozeile) gibt es keine Landscape - das Spiel baut das Gelaende dann selbst
+        unreal.log_warning("[Kampenwand] Landscape nicht ausgerichtet: %s" % e)
     log("Fertig. Jetzt Level speichern (Strg+S) als /Game/Maps/Kampenwand und mit Alt+P losfahren.")
 
 

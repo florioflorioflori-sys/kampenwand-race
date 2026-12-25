@@ -2,6 +2,7 @@
 #include "KWBike.h"
 #include "KWGameMode.h"
 #include "KWSound.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "InputCoreTypes.h"
 #include "Engine/World.h"
 
@@ -20,6 +21,11 @@ void AKWPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
+	if (WasInputKeyJustPressed(EKeys::Escape))
+	{
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);   // gepacktes Spiel beenden
+		return;
+	}
 	if (AKWGameMode* GM = GetWorld()->GetAuthGameMode<AKWGameMode>())
 	{
 		if (GM->IsIntro() && (WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)))

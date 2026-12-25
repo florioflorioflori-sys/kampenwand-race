@@ -20,6 +20,8 @@ gegen fünf KI-Fahrer. Gelände, Strecke, Sprünge und Gondelbahn kommen aus den
 | Werbung | Banden entlang der Strecke (ARD, ZDF, BR, ORF 1, ProSieben, SAT.1, RTL, Veranstalter, Region), fest verankert und außerhalb der Fahrbahn |
 | Ziel | Betreuer, Reporter mit Kamera auf Stativ, Podest mit Rückwand |
 | Rennen | Vorspann „Oischi Production präsentiert Downhill Kampenwand“, Countdown, Zeitnahme, Platzierung, Höhenprofil mit allen Fahrern, Ergebnisliste, Siegerehrung der ersten Drei auf dem Podest |
+| Zusammenfassung | Nach der Siegerehrung (oder mit `Z`) laufen die Szenen des Spielers noch einmal aus 16 Kamerapositionen: alle Sprünge und weitere Stellen, abwechselnd Streckenrand, Kran, Tele von vorn und schräg von hinten |
+| Wind | Stämme biegen sich dezent, die Kronen wandern passend mit (Material `M_Kampenwand_Farbe`) |
 | Ton | Komplett synthetisch zur Laufzeit erzeugt: Musik passend zur Spielphase, Fahrtwind, Reifen, Landungen, Publikum, Countdown |
 
 Bike, Fahrer und Bäume sind vorerst aus Grundformen gebaut, damit das Projekt ohne fremde Assets läuft.
@@ -40,7 +42,7 @@ Voraussetzung: **Unreal Engine 5.9** und **Visual Studio 2022 ab 17.14** mit den
    Gondelbahn, Publikum, Licht und Himmel selbst.
 
 Das Geländematerial `/Game/Kampenwand/M_Kampenwand_Gelaende` erzeugt `Content/Python/kampenwand_setup.py`
-(*Werkzeuge → Python-Skript ausführen…* oder per Kommandozeile mit `-run=pythonscript`). Fehlt es, ist das Gelände einfarbig grün.
+(*Werkzeuge → Python-Skript ausführen…* oder per Kommandozeile mit `-run=pythonscript`). Fehlt es, ist das Gelände einfarbig grün. Dasselbe Skript erzeugt `M_Kampenwand_Farbe` für alle farbigen Teile samt Windbewegung der Bäume.
 
 Wer lieber mit einer echten Landscape arbeitet: Heightmap `RawData/Kampenwand_Heightmap_2017.png` importieren
 (Position **X −200000, Y −200000, Z 50040,3**, Skalierung **198,4127 / 198,4127 / 194,2981**). Liegt eine Landscape im Level,
@@ -61,6 +63,7 @@ benutzt das Spiel sie und baut kein eigenes Gelände.
 | Zurück auf die Strecke | R | Y |
 | Kamera (Verfolger / Helm) | C | B |
 | Musik an/aus | M | – |
+| Zusammenfassung (während der Siegerehrung) | Z | – |
 | Vorspann überspringen | Leertaste | A |
 | Neues Rennen | Enter | Start |
 | Spiel beenden | Esc | – |

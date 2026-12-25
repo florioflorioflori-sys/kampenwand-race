@@ -15,8 +15,11 @@ namespace KWShapes
 	UStaticMesh* Sphere();
 	UStaticMesh* Cone();
 
-	/** Einfarbiges Material auf Basis von BasicShapeMaterial (Parameter "Color"). */
-	UMaterialInstanceDynamic* Color(UObject* Outer, const FLinearColor& InColor);
+	/** Einfarbiges Material (Parameter "Color"). Nimmt /Game/Kampenwand/M_Kampenwand_Farbe, falls vorhanden
+	 *  (erzeugt von Content/Python/kampenwand_setup.py), sonst BasicShapeMaterial der Engine.
+	 *  SwayCm > 0 laesst das Teil im Wind schwanken (nur mit M_Kampenwand_Farbe): Auslenkung in cm;
+	 *  SwayGradient 1 = unten fest, oben voll (Staemme), 0 = das ganze Teil wandert mit (Kronen). */
+	UMaterialInstanceDynamic* Color(UObject* Outer, const FLinearColor& InColor, float SwayCm = 0.f, float SwayGradient = 0.f);
 
 	/** Transform fuer einen Zylinder von A nach B mit Radius (cm). */
 	FTransform Between(const FVector& A, const FVector& B, float RadiusX, float RadiusY = -1.f);

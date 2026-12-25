@@ -19,7 +19,7 @@ public:
 	void Build(const FKWWorldData& Data);
 
 private:
-	UHierarchicalInstancedStaticMeshComponent* MakeHISM(const TCHAR* Name, UStaticMesh* Mesh, const FLinearColor& Color, bool bCollision, float CullCm = 0.f);
+	UHierarchicalInstancedStaticMeshComponent* MakeHISM(const TCHAR* Name, UStaticMesh* Mesh, const FLinearColor& Color, bool bCollision, float CullCm = 0.f, float SwayCm = 0.f, float SwayGradient = 0.f);
 
 	UPROPERTY() TArray<UHierarchicalInstancedStaticMeshComponent*> Parts;
 };

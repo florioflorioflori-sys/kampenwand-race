@@ -338,11 +338,64 @@ void AKWBike::ToggleCamera()
 	}
 }
 
+void AKWBike::CaptureSnapshot(FKWBikeSnapshot& Out) const
+{
+	Out.Transform = GetActorTransform();
+	Out.RiderOffsetM = RiderOffsetM;
+	Out.FrontComp = Front.CompressionCm;
+	Out.RearComp = Rear.CompressionCm;
+	Out.FrontSpin = Front.SpinDeg;
+	Out.RearSpin = Rear.SpinDeg;
+	Out.SteerAngleRad = SteerAngleRad;
+	Out.SteerSmoothed = SteerSmoothed;
+	Out.CrankAngle = CrankAngle;
+	Out.Pitch = Input.Pitch;
+	Out.DistM = RaceDistanceM;
+	Out.bFrontContact = Front.bContact;
+	Out.bRearContact = Rear.bContact;
+}
+
+void AKWBike::ApplySnapshot(const FKWBikeSnapshot& A, const FKWBikeSnapshot& B, float Alpha)
+{
+	FTransform T;
+	T.Blend(A.Transform, B.Transform, Alpha);
+	SetActorTransform(T, false, nullptr, ETeleportType::TeleportPhysics);
+	RiderOffsetM = FMath::Lerp(A.RiderOffsetM, B.RiderOffsetM, Alpha);
+	Front.CompressionCm = FMath::Lerp(A.FrontComp, B.FrontComp, Alpha);
+	Rear.CompressionCm = FMath::Lerp(A.RearComp, B.RearComp, Alpha);
+	Front.SpinDeg = A.FrontSpin + FMath::FindDeltaAngleDegrees(A.FrontSpin, B.FrontSpin) * Alpha;
+	Rear.SpinDeg = A.RearSpin + FMath::FindDeltaAngleDegrees(A.RearSpin, B.RearSpin) * Alpha;
+	SteerAngleRad = FMath::Lerp(A.SteerAngleRad, B.SteerAngleRad, Alpha);
+	SteerSmoothed = FMath::Lerp(A.SteerSmoothed, B.SteerSmoothed, Alpha);
+	CrankAngle = A.CrankAngle + FMath::FindDeltaAngleRadians(A.CrankAngle, B.CrankAngle) * Alpha;
+	Input.Pitch = FMath::Lerp(A.Pitch, B.Pitch, Alpha);
+	Front.bContact = A.bFrontContact;
+	Rear.bContact = A.bRearContact;
+}
+
+void AKWBike::SetReplayMode(bool bOn)
+{
+	bReplay = bOn;
+	if (bOn)
+	{
+		Frame->SetSimulatePhysics(false);
+		if (bHelmetCam) ToggleCamera();
+	}
+}
+
 // -----------------------------------------------------------------------------
 void AKWBike::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float Dt = FMath::Clamp(DeltaSeconds, 1.f / 240.f, 1.f / 30.f);
+
+	if (bReplay)
+	{
+		// Zusammenfassung: Lage und Haltung kommen aus der Aufzeichnung
+		UpdateBikeVisual(Dt);
+		UpdateRiderRig();
+		return;
+	}
 
 	if (bIsAI) ComputeAIInput(Dt);
 	if (bFrozen) { Input.Pedal = 0.f; Input.Brake = 1.f; Input.Steer = 0.f; }

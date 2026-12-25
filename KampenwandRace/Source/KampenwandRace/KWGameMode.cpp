@@ -7,6 +7,7 @@
 #include "KWTerrain.h"
 #include "KWSound.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "KWHUD.h"
 #include "KWPlayerController.h"
@@ -226,6 +227,13 @@ void AKWGameMode::Tick(float DeltaSeconds)
 		RaceTime += DeltaSeconds;
 	}
 
+	if (bReplay)
+	{
+		TickReplay(DeltaSeconds);
+		if (bCeremony) CeremonyTime += DeltaSeconds;
+		return;
+	}
+
 	const float L = Track->GetLengthM();
 	for (AKWBike* B : Bikes)
 	{
@@ -255,6 +263,127 @@ void AKWGameMode::Tick(float DeltaSeconds)
 		}
 	}
 	if (bCeremony) CeremonyTime += DeltaSeconds;
+
+	// Aufzeichnen, bis der Spieler 2 s im Ziel ist; die Zusammenfassung laeuft einmal von selbst nach der Siegerehrung
+	if (IsRaceRunning() && FinishedFor < 2.f)
+	{
+		RecordAccum += DeltaSeconds;
+		if (RecordAccum >= 1.f / 30.f)
+		{
+			RecordAccum = FMath::Fmod(RecordAccum, 1.f / 30.f);
+			RecordFrame();
+		}
+	}
+	if (bCeremony && !bReplayShown && CeremonyTime > 12.f)
+	{
+		StartReplay();
+	}
+}
+
+void AKWGameMode::RecordFrame()
+{
+	if (Recording.Num() != Bikes.Num()) Recording.SetNum(Bikes.Num());
+	if (Recording.Num() > 0 && Recording[0].Num() > 30 * 60 * 20) return;   // hoechstens 20 Minuten
+	for (int32 i = 0; i < Bikes.Num(); ++i)
+	{
+		FKWBikeSnapshot S;
+		if (Bikes[i]) Bikes[i]->CaptureSnapshot(S);
+		Recording[i].Add(S);
+	}
+}
+
+void AKWGameMode::StartReplay()
+{
+	bReplayShown = true;
+	const int32 Me = Bikes.IndexOfByKey(PlayerBike);
+	if (!Track || Me == INDEX_NONE || !Recording.IsValidIndex(Me) || Recording[Me].Num() < 90) return;
+	const TArray<FKWBikeSnapshot>& Rec = Recording[Me];
+	const float L = Track->GetLengthM();
+	const FKWWorldData& Data = FKWWorldData::Get();
+
+	// 16 Kamerapositionen: alle Spruenge, der Rest gleichmaessig ueber die Strecke verteilt
+	TArray<float> CamM;
+	for (const FKWJump& J : Data.Jumps) CamM.Add(J.DistM + 6.f);
+	const int32 Wanted = 16;
+	for (int32 i = 0; CamM.Num() < Wanted && i < 64; ++i)
+	{
+		const float M = L * (0.03f + 0.94f * FMath::Frac(i * 0.618034f));
+		bool bFree = true;
+		for (float C : CamM) if (FMath::Abs(C - M) < 60.f) { bFree = false; break; }
+		if (bFree) CamM.Add(M);
+	}
+	CamM.Sort();
+	if (CamM.Num() > Wanted) CamM.SetNum(Wanted);
+
+	Shots.Reset();
+	int32 Frame = 0;
+	for (int32 i = 0; i < CamM.Num(); ++i)
+	{
+		const float M = FMath::Clamp(CamM[i], 5.f, L - 5.f);
+		while (Frame < Rec.Num() && Rec[Frame].DistM < M) ++Frame;
+		if (Frame >= Rec.Num()) break;
+		const float T = Frame / 30.f;
+		const FVector C = Track->GetLocationAtM(M), Right = Track->GetRightAtM(M), Dir = Track->GetDirectionAtM(M);
+		FKWShot S;
+		S.T0 = FMath::Max(0.f, T - 1.7f);
+		S.T1 = FMath::Min((Rec.Num() - 1) / 30.f, T + 1.5f);
+		switch (i % 4)
+		{
+		case 0:  S.CamLoc = C + Right * 750.f + FVector(0, 0, 170.f); S.Fov = 55.f; break;               // tief am Streckenrand
+		case 1:  S.CamLoc = C - Right * 420.f + FVector(0, 0, 950.f); S.Fov = 70.f; break;               // Kran von oben
+		case 2:  S.CamLoc = C + Dir * 1700.f + Right * 160.f + FVector(0, 0, 150.f); S.Fov = 32.f; break; // Tele von vorn
+		default: S.CamLoc = C - Right * 800.f - Dir * 500.f + FVector(0, 0, 260.f); S.Fov = 48.f; break;  // schraeg von hinten
+		}
+		Shots.Add(S);
+	}
+	if (Shots.Num() == 0) return;
+
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (!ReplayCam) ReplayCam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), Shots[0].CamLoc, FRotator::ZeroRotator, P);
+	if (!ReplayCam) return;
+	ReplayCam->GetCameraComponent()->bConstrainAspectRatio = false;
+	for (AKWBike* B : Bikes) if (B) B->SetReplayMode(true);
+	bReplay = true;
+	ReplayShot = 0;
+	ReplayT = Shots[0].T0;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) PC->SetViewTarget(ReplayCam);
+}
+
+void AKWGameMode::TickReplay(float Dt)
+{
+	if (!Shots.IsValidIndex(ReplayShot) || !ReplayCam || !PlayerBike)
+	{
+		bReplay = false;
+		return;
+	}
+	ReplayT += Dt;
+	if (ReplayT >= Shots[ReplayShot].T1)
+	{
+		++ReplayShot;
+		if (!Shots.IsValidIndex(ReplayShot))
+		{
+			// zurueck zur Siegerehrung
+			bReplay = false;
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				if (CeremonyCam) PC->SetViewTargetWithBlend(CeremonyCam, 1.f);
+			}
+			return;
+		}
+		ReplayT = Shots[ReplayShot].T0;
+	}
+	const float F = ReplayT * 30.f;
+	for (int32 i = 0; i < Bikes.Num(); ++i)
+	{
+		if (!Bikes[i] || !Recording.IsValidIndex(i) || Recording[i].Num() < 2) continue;
+		const int32 A = FMath::Clamp(FMath::FloorToInt(F), 0, Recording[i].Num() - 2);
+		Bikes[i]->ApplySnapshot(Recording[i][A], Recording[i][A + 1], FMath::Clamp(F - A, 0.f, 1.f));
+	}
+	const FKWShot& S = Shots[ReplayShot];
+	const FVector Target = PlayerBike->GetActorLocation() + FVector(0, 0, 60.f);
+	ReplayCam->SetActorLocationAndRotation(S.CamLoc, (Target - S.CamLoc).Rotation());
+	ReplayCam->GetCameraComponent()->SetFieldOfView(S.Fov);
 }
 
 void AKWGameMode::StartCeremony()
@@ -275,7 +404,11 @@ void AKWGameMode::StartCeremony()
 	CeremonyCam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), CamLoc, CamRot, P);
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
-		if (CeremonyCam) PC->SetViewTargetWithBlend(CeremonyCam, 2.f);
+		if (CeremonyCam)
+		{
+			CeremonyCam->GetCameraComponent()->bConstrainAspectRatio = false;
+			PC->SetViewTargetWithBlend(CeremonyCam, 2.f);
+		}
 	}
 }
 

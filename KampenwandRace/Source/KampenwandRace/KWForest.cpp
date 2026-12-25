@@ -10,11 +10,11 @@ AKWForest::AKWForest()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-UHierarchicalInstancedStaticMeshComponent* AKWForest::MakeHISM(const TCHAR* Name, UStaticMesh* Mesh, const FLinearColor& Color, bool bCollision, float CullCm)
+UHierarchicalInstancedStaticMeshComponent* AKWForest::MakeHISM(const TCHAR* Name, UStaticMesh* Mesh, const FLinearColor& Color, bool bCollision, float CullCm, float SwayCm, float SwayGradient)
 {
 	UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(this, Name);
 	C->SetStaticMesh(Mesh);
-	C->SetMaterial(0, KWShapes::Color(this, Color));
+	C->SetMaterial(0, KWShapes::Color(this, Color, SwayCm, SwayGradient));
 	C->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	if (bCollision) C->SetCollisionProfileName(TEXT("BlockAll"));
 	if (CullCm > 0.f) C->SetCullDistances(0, (int32)CullCm);
@@ -27,13 +27,14 @@ UHierarchicalInstancedStaticMeshComponent* AKWForest::MakeHISM(const TCHAR* Name
 void AKWForest::Build(const FKWWorldData& Data)
 {
 	// --- Baeume ---
-	UHierarchicalInstancedStaticMeshComponent* TrunkNear = MakeHISM(TEXT("TrunkNear"), KWShapes::Cylinder(), FLinearColor(0.16f, 0.1f, 0.06f), true);
-	UHierarchicalInstancedStaticMeshComponent* TrunkFar = MakeHISM(TEXT("TrunkFar"), KWShapes::Cylinder(), FLinearColor(0.16f, 0.1f, 0.06f), false, 120000.f);
-	UHierarchicalInstancedStaticMeshComponent* Spruce1 = MakeHISM(TEXT("SpruceLow"), KWShapes::Cone(), FLinearColor(0.035f, 0.11f, 0.05f), false);
-	UHierarchicalInstancedStaticMeshComponent* Spruce2 = MakeHISM(TEXT("SpruceMid"), KWShapes::Cone(), FLinearColor(0.045f, 0.13f, 0.055f), false);
-	UHierarchicalInstancedStaticMeshComponent* Spruce3 = MakeHISM(TEXT("SpruceTop"), KWShapes::Cone(), FLinearColor(0.05f, 0.15f, 0.06f), false, 200000.f);
-	UHierarchicalInstancedStaticMeshComponent* Beech = MakeHISM(TEXT("BeechCrown"), KWShapes::Sphere(), FLinearColor(0.12f, 0.24f, 0.05f), false);
-	UHierarchicalInstancedStaticMeshComponent* Beech2 = MakeHISM(TEXT("BeechCrown2"), KWShapes::Sphere(), FLinearColor(0.16f, 0.28f, 0.06f), false, 150000.f);
+	// Wind: Staemme biegen sich dezent (unten fest, oben ~9 cm), die Kronen wandern passend mit
+	UHierarchicalInstancedStaticMeshComponent* TrunkNear = MakeHISM(TEXT("TrunkNear"), KWShapes::Cylinder(), FLinearColor(0.16f, 0.1f, 0.06f), true, 0.f, 9.f, 1.f);
+	UHierarchicalInstancedStaticMeshComponent* TrunkFar = MakeHISM(TEXT("TrunkFar"), KWShapes::Cylinder(), FLinearColor(0.16f, 0.1f, 0.06f), false, 120000.f, 9.f, 1.f);
+	UHierarchicalInstancedStaticMeshComponent* Spruce1 = MakeHISM(TEXT("SpruceLow"), KWShapes::Cone(), FLinearColor(0.035f, 0.11f, 0.05f), false, 0.f, 7.f, 0.f);
+	UHierarchicalInstancedStaticMeshComponent* Spruce2 = MakeHISM(TEXT("SpruceMid"), KWShapes::Cone(), FLinearColor(0.045f, 0.13f, 0.055f), false, 0.f, 14.f, 0.f);
+	UHierarchicalInstancedStaticMeshComponent* Spruce3 = MakeHISM(TEXT("SpruceTop"), KWShapes::Cone(), FLinearColor(0.05f, 0.15f, 0.06f), false, 200000.f, 22.f, 0.f);
+	UHierarchicalInstancedStaticMeshComponent* Beech = MakeHISM(TEXT("BeechCrown"), KWShapes::Sphere(), FLinearColor(0.12f, 0.24f, 0.05f), false, 0.f, 13.f, 0.f);
+	UHierarchicalInstancedStaticMeshComponent* Beech2 = MakeHISM(TEXT("BeechCrown2"), KWShapes::Sphere(), FLinearColor(0.16f, 0.28f, 0.06f), false, 150000.f, 18.f, 0.f);
 
 	// Abstand zur Strecke grob pruefen: Baeume nahe der Strecke bekommen Kollision (Sturz bei Kontakt)
 	auto NearTrack = [&Data](const FVector& P)

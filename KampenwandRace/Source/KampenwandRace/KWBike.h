@@ -52,6 +52,17 @@ struct FKWWheel
 	FVector AxleLocal() const { return ExtendedAxle - Dir * CompressionCm; }
 };
 
+/** Momentaufnahme eines Bikes fuer die Zusammenfassung (Replay). */
+struct FKWBikeSnapshot
+{
+	FTransform Transform = FTransform::Identity;
+	FVector RiderOffsetM = FVector::ZeroVector;
+	float FrontComp = 0.f, RearComp = 0.f, FrontSpin = 0.f, RearSpin = 0.f;
+	float SteerAngleRad = 0.f, SteerSmoothed = 0.f, CrankAngle = 0.f, Pitch = 0.f;
+	float DistM = 0.f;
+	bool bFrontContact = false, bRearContact = false;
+};
+
 /**
  * Downhill-Bike mit eigener Fahrphysik:
  *  - Rahmen als Chaos-Starrkoerper (Bike + Fahrer, 92 kg)
@@ -78,6 +89,11 @@ public:
 	void ResetToTrack(float BackM = 3.f);
 	void SetFrozen(bool b) { bFrozen = b; }
 	void ToggleCamera();
+
+	// Zusammenfassung: Zustand aufzeichnen und ohne Physik wieder abspielen
+	void CaptureSnapshot(FKWBikeSnapshot& Out) const;
+	void ApplySnapshot(const FKWBikeSnapshot& A, const FKWBikeSnapshot& B, float Alpha);
+	void SetReplayMode(bool bOn);
 
 	float GetSpeedKmh() const;
 	bool IsCrashed() const { return CrashTimer > 0.f; }
@@ -188,6 +204,7 @@ private:
 	float CrankAngle = 0.f;        // rad
 	float PrevLeanErr = 0.f;
 	bool bFrozen = false;
+	bool bReplay = false;
 
 	// Fahrer als Masse-Feder (Huefte relativ zur neutralen Angriffsposition, in m, Bike-Raum)
 	FVector RiderOffsetM = FVector::ZeroVector;

@@ -33,6 +33,10 @@ void AKWPlayerController::PlayerTick(float DeltaTime)
 			GM->SkipIntro();
 			return;
 		}
+		if (WasInputKeyJustPressed(EKeys::Z) && GM->IsCeremony() && !GM->IsReplay())
+		{
+			GM->StartReplay();
+		}
 		if (WasInputKeyJustPressed(EKeys::M) && GM->GetSound())
 		{
 			GM->GetSound()->ToggleMusic();

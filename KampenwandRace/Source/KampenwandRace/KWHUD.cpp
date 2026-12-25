@@ -68,6 +68,17 @@ void AKWHUD::DrawHUD()
 		return;
 	}
 
+	// Zusammenfassung
+	if (GM->IsReplay())
+	{
+		DrawRect(FLinearColor(0, 0, 0, 0.55f), 0.f, 0.f, W, 70.f * U);
+		DrawRect(FLinearColor(0, 0, 0, 0.55f), 0.f, H - 70.f * U, W, 70.f * U);
+		Text(TEXT("ZUSAMMENFASSUNG"), 40.f * U, 14.f * U, 1.8f * U, FLinearColor(1.f, 0.84f, 0.2f));
+		Text(FString::Printf(TEXT("Kamera %d / %d"), GM->GetReplayShot(), GM->GetReplayShotCount()), W - 300.f * U, 18.f * U, 1.4f * U);
+		Text(TEXT("Downhill Kampenwand  -  Oischi Production"), W * 0.5f, H - 52.f * U, 1.2f * U, FLinearColor::White, true);
+		return;
+	}
+
 	// Siegerehrung
 	if (GM->IsCeremony())
 	{
@@ -85,7 +96,7 @@ void AKWHUD::DrawHUD()
 			Text(FString::Printf(TEXT("%d.  %s"), B->Place, *B->RiderName), W * 0.5f - 300.f * U, Y + i * 40.f * U, 1.2f * U, C);
 			Text(B->FinishTime >= 0.f ? FormatTime(B->FinishTime) : TEXT("noch unterwegs"), W * 0.5f + 120.f * U, Y + i * 40.f * U, 1.2f * U, C);
 		}
-		Text(TEXT("Enter = neues Rennen     M = Musik an/aus"), W * 0.5f, Y + (Top.Num() * 40.f + 14.f) * U, 0.95f * U, FLinearColor::White, true);
+		Text(TEXT("Enter = neues Rennen     Z = Zusammenfassung     M = Musik an/aus"), W * 0.5f, Y + (Top.Num() * 40.f + 14.f) * U, 0.95f * U, FLinearColor::White, true);
 		return;
 	}
 

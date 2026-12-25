@@ -17,17 +17,28 @@ UStaticMesh* KWShapes::Cylinder() { static TWeakObjectPtr<UStaticMesh> M; if (!M
 UStaticMesh* KWShapes::Sphere()   { static TWeakObjectPtr<UStaticMesh> M; if (!M.IsValid()) M = LoadMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere")); return M.Get(); }
 UStaticMesh* KWShapes::Cone()     { static TWeakObjectPtr<UStaticMesh> M; if (!M.IsValid()) M = LoadMesh(TEXT("/Engine/BasicShapes/Cone.Cone")); return M.Get(); }
 
-UMaterialInstanceDynamic* KWShapes::Color(UObject* Outer, const FLinearColor& InColor)
+UMaterialInstanceDynamic* KWShapes::Color(UObject* Outer, const FLinearColor& InColor, float SwayCm, float SwayGradient)
 {
 	static TWeakObjectPtr<UMaterialInterface> Base;
+	static bool bTried = false;
 	if (!Base.IsValid())
 	{
-		Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (!bTried)
+		{
+			bTried = true;
+			Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Kampenwand/M_Kampenwand_Farbe.M_Kampenwand_Farbe"), nullptr, LOAD_NoWarn);
+		}
+		if (!Base.IsValid())
+		{
+			Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		}
 	}
 	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base.Get(), Outer);
 	if (MID)
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), InColor);
+		MID->SetScalarParameterValue(TEXT("SwayCm"), SwayCm);
+		MID->SetScalarParameterValue(TEXT("SwayGradient"), SwayGradient);
 	}
 	return MID;
 }

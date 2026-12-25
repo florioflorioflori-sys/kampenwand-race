@@ -121,6 +121,66 @@ def build_material(tex):
     return mat
 
 
+WIND_HLSL = r"""
+// Wind: jeder Baum schwingt mit eigener Phase (aus seiner Position); Stamm und Kronen desselben Baums laufen synchron
+float ph = OP.x * 0.0013 + OP.y * 0.0017;
+float2 s = float2(sin(T * 1.1 + ph) + 0.5 * sin(T * 2.3 + ph * 1.7), cos(T * 0.9 + ph * 1.3));
+float k = lerp(1.0, saturate((WP.z - OP.z) / 1200.0 + 0.5), Grad);
+return float3(s * Amp * k, 0.0);
+"""
+
+
+def build_color_material():
+    """M_Kampenwand_Farbe: einfarbig (Parameter Color), fuer instanzierte Meshes freigegeben, optional Windbewegung."""
+    path = DEST + "/M_Kampenwand_Farbe"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        unreal.EditorAssetLibrary.delete_asset(path)
+    mat = asset_tools.create_asset("M_Kampenwand_Farbe", DEST, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+
+    col = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -500, 0)
+    col.set_editor_property("parameter_name", "Color")
+    col.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1.0))
+    rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -500, 250)
+    rough.set_editor_property("r", 0.8)
+    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    try:
+        wp = mel.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -900, 400)
+        op = mel.create_material_expression(mat, unreal.MaterialExpressionObjectPositionWS, -900, 550)
+        tm = mel.create_material_expression(mat, unreal.MaterialExpressionTime, -900, 700)
+        amp = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 850)
+        amp.set_editor_property("parameter_name", "SwayCm")
+        amp.set_editor_property("default_value", 0.0)
+        grad = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 1000)
+        grad.set_editor_property("parameter_name", "SwayGradient")
+        grad.set_editor_property("default_value", 0.0)
+        custom = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -500, 600)
+        custom.set_editor_property("code", WIND_HLSL)
+        custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        custom.set_editor_property("description", "Kampenwand Wind")
+        inputs = []
+        for name in ("WP", "OP", "T", "Amp", "Grad"):
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", name)
+            inputs.append(ci)
+        custom.set_editor_property("inputs", inputs)
+        mel.connect_material_expressions(wp, "", custom, "WP")
+        mel.connect_material_expressions(op, "", custom, "OP")
+        mel.connect_material_expressions(tm, "", custom, "T")
+        mel.connect_material_expressions(amp, "", custom, "Amp")
+        mel.connect_material_expressions(grad, "", custom, "Grad")
+        mel.connect_material_property(custom, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    except Exception as e:
+        unreal.log_warning("[Kampenwand] Windbewegung nicht eingebaut: %s" % e)
+
+    mel.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    log("Material erstellt: " + path)
+    return mat
+
+
 def place_landscape(mat):
     with open(WORLD_JSON, "r", encoding="utf-8") as f:
         land = json.load(f)["landscape"]
@@ -146,6 +206,10 @@ def main():
     unreal.EditorAssetLibrary.make_directory(DEST)
     tex = import_mask()
     mat = build_material(tex)
+    try:
+        build_color_material()
+    except Exception as e:
+        unreal.log_warning("[Kampenwand] M_Kampenwand_Farbe nicht erstellt: %s" % e)
     try:
         place_landscape(mat)
     except Exception as e:  # ohne offenes Level (Kommandozeile) gibt es keine Landscape - das Spiel baut das Gelaende dann selbst

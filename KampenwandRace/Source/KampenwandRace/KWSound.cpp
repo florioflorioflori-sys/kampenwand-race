@@ -11,7 +11,7 @@ namespace
 {
 	constexpr int32 SampleRate = 22050;
 	constexpr float InvSR = 1.f / SampleRate;
-	constexpr int32 Chunk = 1024;
+	constexpr int32 KWChunkSamples = 1024;
 
 	struct FChord { float RootHz; bool bMinor; };
 	// Rennen: a-Moll, F, C, G  |  Siegerehrung: C, F, G, C  |  Intro: a-Moll, F
@@ -43,7 +43,7 @@ AKWSound::AKWSound()
 	Audio->bAutoActivate = false;
 	Audio->bAllowSpatialization = false;
 	Audio->bIsUISound = true;
-	Buffer.SetNumZeroed(Chunk);
+	Buffer.SetNumZeroed(KWChunkSamples);
 }
 
 void AKWSound::BeginPlay()
@@ -58,8 +58,8 @@ void AKWSound::BeginPlay()
 
 	for (int32 i = 0; i < 4; ++i)
 	{
-		Generate(Chunk);
-		Wave->QueueAudio((const uint8*)Buffer.GetData(), Chunk * (int32)sizeof(int16));
+		Generate(KWChunkSamples);
+		Wave->QueueAudio((const uint8*)Buffer.GetData(), KWChunkSamples * (int32)sizeof(int16));
 	}
 	Audio->SetSound(Wave);
 	Audio->Play();
@@ -110,9 +110,9 @@ void AKWSound::Tick(float DeltaSeconds)
 	int32 Avail = Wave->GetAvailableAudioByteCount();
 	for (int32 Guard = 0; Avail < Target && Guard < 24; ++Guard)
 	{
-		Generate(Chunk);
-		Wave->QueueAudio((const uint8*)Buffer.GetData(), Chunk * (int32)sizeof(int16));
-		Avail += Chunk * (int32)sizeof(int16);
+		Generate(KWChunkSamples);
+		Wave->QueueAudio((const uint8*)Buffer.GetData(), KWChunkSamples * (int32)sizeof(int16));
+		Avail += KWChunkSamples * (int32)sizeof(int16);
 	}
 }
 

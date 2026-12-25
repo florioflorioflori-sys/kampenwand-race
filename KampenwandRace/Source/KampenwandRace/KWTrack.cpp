@@ -97,7 +97,67 @@ void AKWTrack::Build(const FKWWorldData& Data)
 		}
 	}
 
-	BuildGate(4.f, TEXT("START KAMPENWAND"), FLinearColor(0.05f, 0.25f, 0.65f));
+	// --- Werbebanden entlang der Strecke: Sender, Veranstalter, Region ---
+	struct FAd { const TCHAR* Text; FLinearColor Board; FColor Ink; };
+	const FAd Ads[] = {
+		{ TEXT("ARD"),                 FLinearColor(0.0f, 0.12f, 0.45f),  FColor::White },
+		{ TEXT("DOWNHILL KAMPENWAND"), FLinearColor(0.02f, 0.02f, 0.03f), FColor(255, 215, 60) },
+		{ TEXT("ZDF"),                 FLinearColor(0.95f, 0.38f, 0.02f), FColor::White },
+		{ TEXT("Kampenwandseilbahn"),  FLinearColor(0.75f, 0.04f, 0.04f), FColor::White },
+		{ TEXT("BR"),                  FLinearColor(0.05f, 0.35f, 0.75f), FColor::White },
+		{ TEXT("OISCHI PRODUCTION"),   FLinearColor(0.9f, 0.9f, 0.9f),    FColor(20, 20, 30) },
+		{ TEXT("ORF 1"),               FLinearColor(0.8f, 0.02f, 0.05f),  FColor::White },
+		{ TEXT("Aschau im Chiemgau"),  FLinearColor(0.06f, 0.35f, 0.12f), FColor::White },
+		{ TEXT("ProSieben"),           FLinearColor(0.85f, 0.05f, 0.05f), FColor::White },
+		{ TEXT("SAT.1"),               FLinearColor(0.1f, 0.1f, 0.35f),   FColor::White },
+		{ TEXT("RTL"),                 FLinearColor(0.9f, 0.85f, 0.1f),   FColor(20, 20, 30) },
+	};
+	const int32 NumAds = UE_ARRAY_COUNT(Ads);
+	TArray<UHierarchicalInstancedStaticMeshComponent*> Boards;
+	for (int32 i = 0; i < NumAds; ++i)
+	{
+		Boards.Add(MakeISM(*FString::Printf(TEXT("AdBoard%d"), i), KWShapes::Cube(), Ads[i].Board, false));
+	}
+	UHierarchicalInstancedStaticMeshComponent* AdPosts = MakeISM(TEXT("AdPosts"), KWShapes::Cylinder(), FLinearColor(0.3f, 0.3f, 0.32f), false);
+	int32 AdIdx = 0;
+	for (float D = 40.f; D < L - 25.f; D += 42.f, ++AdIdx)
+	{
+		const float Side = (AdIdx % 2) ? 1.f : -1.f;
+		const FVector Right = GetRightAtM(D);
+		const FVector DirF = FVector(GetDirectionAtM(D).X, GetDirectionAtM(D).Y, 0.f).GetSafeNormal();
+		const FVector Base = GroundAt(GetLocationAtM(D) + Right * (Side * 420.f));
+		// nicht dort aufstellen, wo Zuschauer stehen
+		bool bBlocked = false;
+		for (const FKWSpectator& S : Data.Spectators)
+		{
+			if (FVector::DistSquared2D(S.Pos, Base) < FMath::Square(260.f)) { bBlocked = true; break; }
+		}
+		if (bBlocked) continue;
+		const FAd& Ad = Ads[AdIdx % NumAds];
+		const FVector Normal = -Right * Side;                       // zeigt zur Fahrbahn
+		const FRotator R = FRotationMatrix::MakeFromXZ(Normal, FVector::UpVector).Rotator();
+		const FVector C = Base + FVector(0, 0, 80.f);
+		Boards[AdIdx % NumAds]->AddInstance(FTransform(R, C, FVector(0.05f, 3.6f, 0.9f)));
+		// kurze, fest verankerte Pfosten hinter der Bande: nichts ragt in die Fahrbahn
+		for (int32 E = -1; E <= 1; E += 2)
+		{
+			const FVector PostP = Base + DirF * (E * 170.f) - Normal * 6.f;
+			AdPosts->AddInstance(KWShapes::Between(PostP - FVector(0, 0, 30.f), PostP + FVector(0, 0, 125.f), 2.5f));
+		}
+		UTextRenderComponent* T = NewObject<UTextRenderComponent>(this);
+		T->SetupAttachment(RootComponent);
+		T->RegisterComponent();
+		const FString AdText(Ad.Text);
+		T->SetText(FText::FromString(AdText));
+		T->SetHorizontalAlignment(EHTA_Center);
+		T->SetVerticalAlignment(EVRTA_TextCenter);
+		T->SetWorldSize(FMath::Min(62.f, 330.f / (0.58f * FMath::Max(AdText.Len(), 1))));
+		T->SetTextRenderColor(Ad.Ink);
+		T->SetWorldLocationAndRotation(C + Normal * 4.f, R);
+		Texts.Add(T);
+	}
+
+	BuildGate(4.f, TEXT("START  DOWNHILL KAMPENWAND"), FLinearColor(0.05f, 0.25f, 0.65f));
 	BuildGate(L - 3.f, TEXT("ZIEL ASCHAU"), FLinearColor(0.75f, 0.05f, 0.05f));
 }
 

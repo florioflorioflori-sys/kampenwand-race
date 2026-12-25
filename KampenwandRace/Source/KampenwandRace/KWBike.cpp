@@ -638,6 +638,7 @@ void AKWBike::CheckCrash(float Dt)
 		// gerade gelandet
 		const FVector N = Rear.bContact ? Rear.ContactNormal : Front.ContactNormal;
 		const float VInto = FVector::DotProduct(PreLandingVel, N);
+		LandingImpactMS = FMath::Max(LandingImpactMS, FMath::Abs(VInto));
 		const FVector Vh = FVector(PreLandingVel.X, PreLandingVel.Y, 0.f).GetSafeNormal();
 		const FVector Fh = FVector(Fw.X, Fw.Y, 0.f).GetSafeNormal();
 		const float CrossAngle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Vh, Fh), -1.f, 1.f)));
@@ -822,6 +823,8 @@ void AKWBike::UpdateRiderRig()
 	// Oberkoerper: je tiefer, desto flacher; in der Luft leicht aufrecht
 	float TorsoDeg = FMath::Clamp(44.f - Drop * 0.7f - Input.Pitch * 8.f, 12.f, 70.f);
 	FVector ShoulderC = Hip + FVector(FMath::Cos(ToRad(TorsoDeg)), 0.f, FMath::Sin(ToRad(TorsoDeg))) * TorsoCm;
+	// lockerer Oberkoerper: Schultern gehen in die Kurve mit und pendeln leicht gegen die Hueftbewegung
+	ShoulderC.Y += SteerSmoothed * 6.f - RiderOffsetM.Y * 35.f;
 
 	// Arme muessen den Lenker erreichen: Schultern ggf. Richtung Lenker ziehen
 	const FVector GripL = Steered(BarC + FVector(0.f, -34.f, 2.f));
@@ -844,24 +847,31 @@ void AKWBike::UpdateRiderRig()
 	{
 		const FVector Shoulder = ShoulderC + FVector(0.f, Side * 19.f, 0.f);
 		FVector Hand = Side < 0 ? GripL : GripR;
-		const FVector Elbow = SolveJoint(Shoulder, Hand, UpperArmCm, ForeArmCm, FVector(-0.3f, Side * 1.f, -0.4f));
+		const FVector Elbow = SolveJoint(Shoulder, Hand, UpperArmCm, ForeArmCm, FVector(-0.3f, Side * (1.f + FMath::Clamp(Drop * 0.03f, 0.f, 0.6f)), -0.4f + FMath::Clamp(Drop * 0.012f, 0.f, 0.3f)));   // Ellbogen gehen beim Abfedern nach aussen
 		KWShapes::PlaceBetween(Side < 0 ? UpperArmL : UpperArmR, Shoulder, Elbow, 5.2f);
 		KWShapes::PlaceBetween(Side < 0 ? ForeArmL : ForeArmR, Elbow, Hand, 4.4f);
 		(Side < 0 ? HandL : HandR)->SetRelativeTransform(FTransform(FRotator::ZeroRotator, Hand, FVector(0.1f, 0.09f, 0.09f)));
 	}
 
-	// Kopf: schaut nach vorn auf den Trail
+	// Kopf: dreht sich in die Kurve (Blick zum Kurvenausgang), in der Luft Blick zur Landung
 	const FVector HeadC = ShoulderC + FVector(9.f, 0.f, 17.f);
+	const float HeadYawDeg = FMath::Clamp(SteerSmoothed * 32.f, -40.f, 40.f);
+	const float HeadPitchDeg = IsAirborne() ? 10.f : FMath::Clamp(Drop * 0.4f, -4.f, 10.f);
+	const FQuat HeadQ = FQuat(FRotator(-HeadPitchDeg, HeadYawDeg, 0.f));
+	auto HeadT = [&](const FVector& Off, const FVector& Scale, const FRotator& Rot)
+	{
+		return FTransform(HeadQ * FQuat(Rot), HeadC + HeadQ.RotateVector(Off), Scale);
+	};
 	KWShapes::PlaceBetween(Neck, ShoulderC, HeadC, 5.f);
-	Head->SetRelativeTransform(FTransform(FRotator::ZeroRotator, HeadC, FVector(0.2f, 0.18f, 0.22f)));
-	Helmet->SetRelativeTransform(FTransform(FRotator(-8.f, 0, 0), HeadC + FVector(-1.f, 0, 2.5f), FVector(0.29f, 0.26f, 0.27f)));
-	ChinBar->SetRelativeTransform(KWShapes::Box(HeadC + FVector(11.f, 0.f, -8.f), FVector(8.f, 18.f, 7.f), FRotator(20.f, 0, 0)));
-	Goggles->SetRelativeTransform(KWShapes::Box(HeadC + FVector(12.f, 0.f, 2.f), FVector(4.f, 20.f, 6.f)));
-	Peak->SetRelativeTransform(KWShapes::Box(HeadC + FVector(13.f, 0.f, 11.f), FVector(12.f, 20.f, 1.5f), FRotator(12.f, 0, 0)));
+	Head->SetRelativeTransform(HeadT(FVector::ZeroVector, FVector(0.2f, 0.18f, 0.22f), FRotator::ZeroRotator));
+	Helmet->SetRelativeTransform(HeadT(FVector(-1.f, 0, 2.5f), FVector(0.29f, 0.26f, 0.27f), FRotator(-8.f, 0, 0)));
+	ChinBar->SetRelativeTransform(HeadT(FVector(11.f, 0.f, -8.f), FVector(0.08f, 0.18f, 0.07f), FRotator(20.f, 0, 0)));
+	Goggles->SetRelativeTransform(HeadT(FVector(12.f, 0.f, 2.f), FVector(0.04f, 0.2f, 0.06f), FRotator::ZeroRotator));
+	Peak->SetRelativeTransform(HeadT(FVector(13.f, 0.f, 11.f), FVector(0.12f, 0.2f, 0.015f), FRotator(12.f, 0, 0)));
 
 	if (bHelmetCam)
 	{
-		HelmetCam->SetRelativeLocationAndRotation(HeadC + FVector(14.f, 0.f, 3.f), FRotator(-10.f, 0.f, 0.f));
+		HelmetCam->SetRelativeLocationAndRotation(HeadC + HeadQ.RotateVector(FVector(14.f, 0.f, 3.f)), (HeadQ * FQuat(FRotator(-10.f, 0.f, 0.f))).Rotator());
 	}
 }
 

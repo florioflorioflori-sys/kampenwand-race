@@ -23,7 +23,7 @@ void AKWHUD::Text(const FString& S, float X, float Y, float Scale, const FLinear
 		GetTextSize(S, W, H, Font, Scale);
 		X -= W * 0.5f;
 	}
-	DrawText(S, FLinearColor(0, 0, 0, 0.7f), X + 2.f, Y + 2.f, Font, Scale);
+	DrawText(S, FLinearColor(0, 0, 0, 0.7f * C.A), X + 2.f, Y + 2.f, Font, Scale);
 	DrawText(S, C, X, Y, Font, Scale);
 }
 
@@ -46,12 +46,55 @@ void AKWHUD::DrawHUD()
 	const TArray<AKWBike*>& Bikes = GM->GetBikes();
 	const float L = GM->GetTrack()->GetLengthM();
 
+	// Vorspann: Oischi Production praesentiert Downhill Kampenwand
+	if (GM->IsIntro())
+	{
+		const float T = GM->GetIntroElapsed(), Len = GM->GetIntroLength();
+		const float Fade = FMath::Clamp((Len - T) / 1.2f, 0.f, 1.f);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, Fade), 0.f, 0.f, W, H);
+		if (T < 3.4f)
+		{
+			const float A = FMath::Clamp(FMath::Min(T / 0.6f, (3.4f - T) / 0.6f), 0.f, 1.f);
+			Text(TEXT("OISCHI PRODUCTION"), W * 0.5f, H * 0.4f, 4.f * U, FLinearColor(1.f, 0.84f, 0.2f, A), true);
+			Text(TEXT("pr\u00E4sentiert"), W * 0.5f, H * 0.52f, 1.6f * U, FLinearColor(1.f, 1.f, 1.f, A), true);
+		}
+		else
+		{
+			const float A = FMath::Clamp(FMath::Min((T - 3.4f) / 0.7f, (Len - T) / 0.8f), 0.f, 1.f);
+			Text(TEXT("DOWNHILL KAMPENWAND"), W * 0.5f, H * 0.36f, 5.f * U, FLinearColor(1.f, 1.f, 1.f, A), true);
+			Text(TEXT("Von der Bergstation hinunter nach Aschau im Chiemgau"), W * 0.5f, H * 0.52f, 1.5f * U, FLinearColor(0.75f, 0.9f, 1.f, A), true);
+			Text(TEXT("Leertaste = \u00FCberspringen"), W * 0.5f, H * 0.9f, 0.9f * U, FLinearColor(1.f, 1.f, 1.f, 0.6f * A), true);
+		}
+		return;
+	}
+
+	// Siegerehrung
+	if (GM->IsCeremony())
+	{
+		TArray<const AKWBike*> Top;
+		for (const AKWBike* B : Bikes) if (B) Top.Add(B);
+		Top.Sort([](const AKWBike& A, const AKWBike& B) { return A.Place < B.Place; });
+		Text(TEXT("SIEGEREHRUNG"), W * 0.5f, H * 0.06f, 3.2f * U, FLinearColor(1.f, 0.84f, 0.2f), true);
+		Text(TEXT("Downhill Kampenwand"), W * 0.5f, H * 0.14f, 1.4f * U, FLinearColor::White, true);
+		const float Y = H * 0.74f;
+		DrawRect(FLinearColor(0, 0, 0, 0.55f), W * 0.5f - 330.f * U, Y - 16.f * U, 660.f * U, (Top.Num() * 40.f + 70.f) * U);
+		for (int32 i = 0; i < Top.Num(); ++i)
+		{
+			const AKWBike* B = Top[i];
+			const FLinearColor C = B == Me ? FLinearColor(1.f, 0.5f, 0.4f) : (i < 3 ? FLinearColor(1.f, 0.9f, 0.5f) : FLinearColor::White);
+			Text(FString::Printf(TEXT("%d.  %s"), B->Place, *B->RiderName), W * 0.5f - 300.f * U, Y + i * 40.f * U, 1.2f * U, C);
+			Text(B->FinishTime >= 0.f ? FormatTime(B->FinishTime) : TEXT("noch unterwegs"), W * 0.5f + 120.f * U, Y + i * 40.f * U, 1.2f * U, C);
+		}
+		Text(TEXT("Enter = neues Rennen     M = Musik an/aus"), W * 0.5f, Y + (Top.Num() * 40.f + 14.f) * U, 0.95f * U, FLinearColor::White, true);
+		return;
+	}
+
 	// Countdown / Startinfo
 	if (GM->GetCountdown() > 0.f)
 	{
 		const int32 N = FMath::CeilToInt(GM->GetCountdown() - 1.f);
 		Text(N > 0 ? FString::FromInt(N) : TEXT("LOS!"), W * 0.5f, H * 0.3f, 5.f * U, FLinearColor(1.f, 0.85f, 0.2f), true);
-		Text(TEXT("W treten  S bremsen  A/D lenken  Leertaste tief/abdruecken  C Kamera  R zurueck"), W * 0.5f, H * 0.82f, 1.0f * U, FLinearColor::White, true);
+		Text(TEXT("W treten  S bremsen  A/D lenken  Leertaste tief/abdruecken  C Kamera  M Musik  R zurueck"), W * 0.5f, H * 0.82f, 1.0f * U, FLinearColor::White, true);
 	}
 
 	if (Me)
@@ -115,7 +158,7 @@ void AKWHUD::DrawHUD()
 		Sorted.Sort([](const AKWBike& A, const AKWBike& B) { return A.Place < B.Place; });
 		const float X = W * 0.5f - 300.f * U, Y = H * 0.32f;
 		DrawRect(FLinearColor(0, 0, 0, 0.6f), X - 20.f * U, Y - 70.f * U, 640.f * U, (90.f + Sorted.Num() * 44.f) * U);
-		Text(TEXT("ERGEBNIS  Kampenwand Downhill"), W * 0.5f, Y - 60.f * U, 1.6f * U, FLinearColor(1.f, 0.85f, 0.2f), true);
+		Text(TEXT("ERGEBNIS  Downhill Kampenwand"), W * 0.5f, Y - 60.f * U, 1.6f * U, FLinearColor(1.f, 0.85f, 0.2f), true);
 		for (int32 i = 0; i < Sorted.Num(); ++i)
 		{
 			const AKWBike* B = Sorted[i];

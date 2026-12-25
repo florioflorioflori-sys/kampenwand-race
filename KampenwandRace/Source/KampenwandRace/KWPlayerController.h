@@ -7,7 +7,7 @@
 /**
  * Steuerung ohne Input-Assets (Tasten werden direkt abgefragt):
  *  Tastatur: W/S oder Pfeile = treten/bremsen (in der Luft: nach vorn/zurueck lehnen), A/D = lenken / whippen,
- *            Leertaste = tief gehen, loslassen = abdruecken, R = zurueck auf die Strecke, C = Kamera, Enter = Neustart
+ *            Leertaste = tief gehen, loslassen = abdruecken, R = zurueck auf die Strecke, C = Kamera, M = Musik an/aus, Enter = Neustart
  *  Gamepad:  linker Stick = lenken + lehnen, RT = treten, LT = bremsen, A = tief/abdruecken, Y = zurueck, B = Kamera, Start = Neustart
  */
 UCLASS()

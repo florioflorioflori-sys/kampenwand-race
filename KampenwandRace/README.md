@@ -1,4 +1,6 @@
-# Kampenwand Downhill – Unreal Engine 5
+# Downhill Kampenwand – Unreal Engine 5
+
+Eine Oischi Production.
 
 Mountainbike-Rennen von der Bergstation der Kampenwandbahn (1437 m) hinunter nach Aschau (624 m)
 gegen fünf KI-Fahrer. Gelände, Strecke, Sprünge und Gondelbahn kommen aus den echten Geodaten.
@@ -13,8 +15,12 @@ gegen fünf KI-Fahrer. Gelände, Strecke, Sprünge und Gondelbahn kommen aus den
 | Fahrer | Hüfte als Masse-Feder-System: Beine strecken sich in der Luft und federn Landungen sichtbar ab, angetrieben von den echten Beschleunigungen des Rahmens. Beine/Arme per IK an Pedalen und Lenker, Kurbel dreht beim Treten |
 | Luft | Vor/zurück lehnen, Whip, Airtime- und 360-Anzeige, Stürze bei harter/querer Landung oder Baumkontakt |
 | Gondelbahn | Kampenwandbahn mit Berg-/Talstation, 10 Stützen und umlaufenden Kabinen. Die Stützen sind so berechnet, dass das durchhängende Seil überall mindestens 12 m über dem Gelände bleibt – keine Kabine fährt mehr in die Wand |
-| Welt | ~45 000 Bäume (Fichten bis zur Waldgrenze, Buchen im Tal), Zuschauer an Start, Ziel und entlang der Strecke, Sonne, Himmel, Wolken, Nebel mit Lumen-Licht |
-| Rennen | Countdown, Zeitnahme, Platzierung, Höhenprofil mit allen Fahrern, Ergebnisliste |
+| Welt | ~45 000 Bäume (Fichten bis zur Waldgrenze, Buchen im Tal), Sonne, Himmel, Wolken, Nebel mit Lumen-Licht, Gämsen im oberen Teil abseits der Zuschauer |
+| Publikum | Doppelt so viele Zuschauer wie zuvor. Sie drehen sich zu den Fahrern und jubeln, wenn einer vorbeikommt. Jeder achte trägt eine Regenhaut, jeder achte einen Regenschirm, viele filmen mit dem Handy. Filmer auf der Fahrbahn springen erst im letzten Moment weg, jeder auf seine Art |
+| Werbung | Banden entlang der Strecke (ARD, ZDF, BR, ORF 1, ProSieben, SAT.1, RTL, Veranstalter, Region), fest verankert und außerhalb der Fahrbahn |
+| Ziel | Betreuer, Reporter mit Kamera auf Stativ, Podest mit Rückwand |
+| Rennen | Vorspann „Oischi Production präsentiert Downhill Kampenwand“, Countdown, Zeitnahme, Platzierung, Höhenprofil mit allen Fahrern, Ergebnisliste, Siegerehrung der ersten Drei auf dem Podest |
+| Ton | Komplett synthetisch zur Laufzeit erzeugt: Musik passend zur Spielphase, Fahrtwind, Reifen, Landungen, Publikum, Countdown |
 
 Bike, Fahrer und Bäume sind vorerst aus Grundformen gebaut, damit das Projekt ohne fremde Assets läuft.
 Sie lassen sich später durch Modelle aus Fab (z. B. kostenlose Megascans-Bäume) ersetzen.
@@ -54,6 +60,8 @@ Licht, Himmel, Wolken und Nebel setzt das Spiel selbst, wenn das Level keine hat
 | Tief gehen, loslassen = abdrücken (Bunny-Hop, Pop am Kicker) | Leertaste | A |
 | Zurück auf die Strecke | R | Y |
 | Kamera (Verfolger / Helm) | C | B |
+| Musik an/aus | M | – |
+| Vorspann überspringen | Leertaste | A |
 | Neues Rennen | Enter | Start |
 
 ## Aufbau
@@ -63,13 +71,16 @@ KampenwandRace/
   KampenwandRace.uproject
   Config/                     Lumen, Virtual Shadow Maps, DX12, GameMode
   Content/KampenwandData/     world.json: Strecke, Sprünge, Gondelstützen, Bäume, Zuschauer
+  Content/Movies/             OISCHI_Intro.mp4 (läuft als Startfilm im gepackten Spiel)
   Content/Python/             kampenwand_setup.py (Editor-Skript)
   RawData/                    Heightmap + Trail-Maske für den Import
   Source/KampenwandRace/
     KWBike         Fahrphysik, Federung, Reifen, Fahrer-Masse-Feder, IK, KI
     KWTrack        Spline, Absperrband, Kicker, Start/Ziel
     KWGondolaLift  Kampenwandbahn mit Stützen und Kabinen
-    KWForest       Wald und Zuschauer
+    KWForest       Wald
+    KWCrowd        Zuschauer, Filmer, Gämsen, Zielbereich, Podest, Siegerehrung
+    KWSound        Musik und Geräusche (synthetisch)
     KWGameMode     Weltaufbau, Start, Zeitnahme, Platzierungen
     KWHUD          Anzeige
     KWPlayerController  Tastatur/Gamepad

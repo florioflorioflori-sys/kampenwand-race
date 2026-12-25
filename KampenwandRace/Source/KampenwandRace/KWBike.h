@@ -83,6 +83,10 @@ public:
 	bool IsCrashed() const { return CrashTimer > 0.f; }
 	bool IsAirborne() const { return !Front.bContact && !Rear.bContact; }
 	float GetRiderCompression() const { return -RiderOffsetM.Z; }
+	const FLinearColor& GetJerseyColor() const { return JerseyColor; }
+	const FLinearColor& GetPantsColor() const { return PantsColor; }
+	/** Aufprallstaerke der letzten Landung (m/s), wird vom Sound abgeholt und zurueckgesetzt. */
+	float ConsumeLandingImpact() { const float V = LandingImpactMS; LandingImpactMS = 0.f; return V; }
 
 	// Rennstatus (setzt der GameMode)
 	FString RiderName = TEXT("Fahrer");
@@ -198,6 +202,7 @@ private:
 	float CrashTimer = 0.f;
 	float OffTrackTimer = 0.f;
 	FVector PreLandingVel = FVector::ZeroVector;
+	float LandingImpactMS = 0.f;
 
 	bool bHelmetCam = false;
 	FRotator CamRot = FRotator::ZeroRotator;

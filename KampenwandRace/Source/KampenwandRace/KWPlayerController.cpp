@@ -1,6 +1,7 @@
 #include "KWPlayerController.h"
 #include "KWBike.h"
 #include "KWGameMode.h"
+#include "KWSound.h"
 #include "InputCoreTypes.h"
 #include "Engine/World.h"
 
@@ -18,6 +19,19 @@ void AKWPlayerController::BeginPlay()
 void AKWPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+
+	if (AKWGameMode* GM = GetWorld()->GetAuthGameMode<AKWGameMode>())
+	{
+		if (GM->IsIntro() && (WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)))
+		{
+			GM->SkipIntro();
+			return;
+		}
+		if (WasInputKeyJustPressed(EKeys::M) && GM->GetSound())
+		{
+			GM->GetSound()->ToggleMusic();
+		}
+	}
 
 	AKWBike* Bike = Cast<AKWBike>(GetPawn());
 	if (!Bike) return;

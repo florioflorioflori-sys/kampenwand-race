@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "Kampenwand Downhill - Mountainbike-Rennen von der Kampenwand nach Aschau",
+	"Description": "Downhill Kampenwand - Mountainbike-Rennen von der Kampenwand nach Aschau. Eine Oischi Production.",
 	"Modules": [
 		{
 			"Name": "KampenwandRace",

@@ -77,41 +77,5 @@ void AKWForest::Build(const FKWWorldData& Data)
 	Spruce3->AddInstances(S3, false);
 	Beech->AddInstances(B1, false);
 	Beech2->AddInstances(B2, false);
-
-	// --- Zuschauer ---
-	const FLinearColor Shirts[5] = {
-		FLinearColor(0.75f, 0.06f, 0.05f), FLinearColor(0.05f, 0.2f, 0.6f), FLinearColor(0.85f, 0.75f, 0.1f),
-		FLinearColor(0.1f, 0.45f, 0.15f), FLinearColor(0.9f, 0.9f, 0.9f) };
-	UHierarchicalInstancedStaticMeshComponent* Shirt[5];
-	for (int32 i = 0; i < 5; ++i) Shirt[i] = MakeHISM(*FString::Printf(TEXT("SpectatorShirt%d"), i), KWShapes::Cylinder(), Shirts[i], false, 40000.f);
-	UHierarchicalInstancedStaticMeshComponent* Legs = MakeHISM(TEXT("SpectatorLegs"), KWShapes::Cylinder(), FLinearColor(0.12f, 0.1f, 0.08f), false, 40000.f);
-	UHierarchicalInstancedStaticMeshComponent* Heads = MakeHISM(TEXT("SpectatorHeads"), KWShapes::Sphere(), FLinearColor(0.72f, 0.5f, 0.38f), false, 40000.f);
-	UHierarchicalInstancedStaticMeshComponent* Hats = MakeHISM(TEXT("SpectatorHats"), KWShapes::Cylinder(), FLinearColor(0.15f, 0.25f, 0.12f), false, 40000.f);
-
-	int32 Idx = 0;
-	for (const FKWSpectator& S : Data.Spectators)
-	{
-		const FRotator R(0.f, S.YawDeg, 0.f);
-		const FTransform Base(R, S.Pos);
-		const float Hgt = 0.92f + 0.12f * ((Idx * 37) % 10) / 10.f;
-		auto L = [&](const FVector& Local) { return Base.TransformPosition(Local * Hgt); };
-		Legs->AddInstance(KWShapes::Between(L(FVector(0, -9, 0)), L(FVector(0, -9, 90)), 6.5f));
-		Legs->AddInstance(KWShapes::Between(L(FVector(0, 9, 0)), L(FVector(0, 9, 90)), 6.5f));
-		UHierarchicalInstancedStaticMeshComponent* Sh = Shirt[Idx % 5];
-		Sh->AddInstance(KWShapes::Between(L(FVector(0, 0, 85)), L(FVector(0, 0, 150)), 17.f, 13.f));
-		// jeder dritte jubelt mit erhobenen Armen
-		const bool bCheer = (Idx % 3) == 0;
-		for (int32 Side = -1; Side <= 1; Side += 2)
-		{
-			const FVector Sh0 = L(FVector(0, Side * 20.f, 145));
-			const FVector Hand = bCheer ? L(FVector(10, Side * 32.f, 200)) : L(FVector(5, Side * 24.f, 95));
-			Sh->AddInstance(KWShapes::Between(Sh0, Hand, 4.5f));
-		}
-		Heads->AddInstance(FTransform(R, L(FVector(0, 0, 165)), FVector(0.22f * Hgt)));
-		if (Idx % 4 == 1)
-		{
-			Hats->AddInstance(KWShapes::Between(L(FVector(0, 0, 172)), L(FVector(0, 0, 182)), 13.f)); // Trachtenhut
-		}
-		++Idx;
-	}
+	// Zuschauer stehen in AKWCrowd (animiert).
 }

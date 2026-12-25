@@ -3,6 +3,10 @@
 #include "KWTrack.h"
 #include "KWGondolaLift.h"
 #include "KWForest.h"
+#include "KWCrowd.h"
+#include "KWSound.h"
+#include "Camera/CameraActor.h"
+#include "GameFramework/PlayerController.h"
 #include "KWHUD.h"
 #include "KWPlayerController.h"
 #include "KWWorldData.h"
@@ -62,6 +66,9 @@ void AKWGameMode::EnsureWorld()
 	Gondola->Build(Data);
 	Forest = GetWorld()->SpawnActor<AKWForest>(AKWForest::StaticClass(), FTransform::Identity, P);
 	Forest->Build(Data);
+	Crowd = GetWorld()->SpawnActor<AKWCrowd>(AKWCrowd::StaticClass(), FTransform::Identity, P);
+	Crowd->Build(Data, Track);
+	Sound = GetWorld()->SpawnActor<AKWSound>(AKWSound::StaticClass(), FTransform::Identity, P);
 	SpawnEnvironmentIfMissing();
 }
 
@@ -186,7 +193,11 @@ void AKWGameMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!Track) return;
 
-	if (Countdown > 0.f)
+	if (IntroTime > 0.f)
+	{
+		IntroTime -= DeltaSeconds;
+	}
+	else if (Countdown > 0.f)
 	{
 		Countdown -= DeltaSeconds;
 		if (Countdown <= 0.f)
@@ -214,6 +225,42 @@ void AKWGameMode::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateStandings();
+
+	// Siegerehrung: sobald der Spieler im Ziel ist und die ersten Drei feststehen (spaetestens nach 8 s)
+	if (PlayerBike && PlayerBike->FinishTime >= 0.f)
+	{
+		FinishedFor += DeltaSeconds;
+		int32 NumFinished = 0;
+		for (const AKWBike* B : Bikes) if (B && B->FinishTime >= 0.f) ++NumFinished;
+		const bool bPodiumKnown = NumFinished >= FMath::Min(3, Bikes.Num());
+		if (!bCeremony && ((bPodiumKnown && FinishedFor > 3.5f) || FinishedFor > 8.f))
+		{
+			StartCeremony();
+		}
+	}
+	if (bCeremony) CeremonyTime += DeltaSeconds;
+}
+
+void AKWGameMode::StartCeremony()
+{
+	bCeremony = true;
+	if (!Crowd) return;
+	TArray<AKWBike*> Sorted = Bikes;
+	Sorted.RemoveAll([](const AKWBike* B) { return B == nullptr; });
+	Sorted.Sort([](const AKWBike& A, const AKWBike& B) { return A.Place < B.Place; });
+	if (Sorted.Num() > 3) Sorted.SetNum(3);
+
+	FVector CamLoc;
+	FRotator CamRot;
+	Crowd->StartCeremony(Sorted, CamLoc, CamRot);
+
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	CeremonyCam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), CamLoc, CamRot, P);
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (CeremonyCam) PC->SetViewTargetWithBlend(CeremonyCam, 2.f);
+	}
 }
 
 void AKWGameMode::UpdateStandings()

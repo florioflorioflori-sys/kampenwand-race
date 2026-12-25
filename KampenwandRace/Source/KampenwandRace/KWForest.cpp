@@ -27,23 +27,25 @@ UHierarchicalInstancedStaticMeshComponent* AKWForest::MakeHISM(const TCHAR* Name
 void AKWForest::Build(const FKWWorldData& Data)
 {
 	// --- Baeume ---
-	// Wind: Staemme biegen sich dezent (unten fest, oben ~9 cm), die Kronen wandern passend mit
-	UHierarchicalInstancedStaticMeshComponent* TrunkNear = MakeHISM(TEXT("TrunkNear"), KWShapes::Cylinder(), FLinearColor(0.16f, 0.1f, 0.06f), true, 0.f, 9.f, 1.f);
-	UHierarchicalInstancedStaticMeshComponent* TrunkFar = MakeHISM(TEXT("TrunkFar"), KWShapes::Cylinder(), FLinearColor(0.16f, 0.1f, 0.06f), false, 120000.f, 9.f, 1.f);
-	UHierarchicalInstancedStaticMeshComponent* Spruce1 = MakeHISM(TEXT("SpruceLow"), KWShapes::Cone(), FLinearColor(0.035f, 0.11f, 0.05f), false, 0.f, 7.f, 0.f);
-	UHierarchicalInstancedStaticMeshComponent* Spruce2 = MakeHISM(TEXT("SpruceMid"), KWShapes::Cone(), FLinearColor(0.045f, 0.13f, 0.055f), false, 0.f, 14.f, 0.f);
-	UHierarchicalInstancedStaticMeshComponent* Spruce3 = MakeHISM(TEXT("SpruceTop"), KWShapes::Cone(), FLinearColor(0.05f, 0.15f, 0.06f), false, 200000.f, 22.f, 0.f);
-	UHierarchicalInstancedStaticMeshComponent* Beech = MakeHISM(TEXT("BeechCrown"), KWShapes::Sphere(), FLinearColor(0.12f, 0.24f, 0.05f), false, 0.f, 13.f, 0.f);
-	UHierarchicalInstancedStaticMeshComponent* Beech2 = MakeHISM(TEXT("BeechCrown2"), KWShapes::Sphere(), FLinearColor(0.16f, 0.28f, 0.06f), false, 150000.f, 18.f, 0.f);
+	// Nahe der Strecke ausgearbeitete Baeume, dahinter vereinfachte. Wind: unten fest, Spitze schwankt dezent.
+	const FLinearColor White(1.f, 1.f, 1.f);
+	UHierarchicalInstancedStaticMeshComponent* Near[2][2];
+	Near[0][0] = MakeHISM(TEXT("SpruceNear0"), KWShapes::Mesh(TEXT("Spruce0")), White, false, 0.f, 20.f, 1.f);
+	Near[0][1] = MakeHISM(TEXT("SpruceNear1"), KWShapes::Mesh(TEXT("Spruce1")), White, false, 0.f, 24.f, 1.f);
+	Near[1][0] = MakeHISM(TEXT("BeechNear0"), KWShapes::Mesh(TEXT("Beech0")), White, false, 0.f, 16.f, 1.f);
+	Near[1][1] = MakeHISM(TEXT("BeechNear1"), KWShapes::Mesh(TEXT("Beech1")), White, false, 0.f, 19.f, 1.f);
+	UHierarchicalInstancedStaticMeshComponent* Far[2];
+	Far[0] = MakeHISM(TEXT("SpruceFar"), KWShapes::Mesh(TEXT("SpruceFar")), White, false);
+	Far[1] = MakeHISM(TEXT("BeechFar"), KWShapes::Mesh(TEXT("BeechFar")), White, false);
+	// unsichtbare Zylinder als Kollision der Staemme direkt an der Strecke (Sturz bei Kontakt)
+	UHierarchicalInstancedStaticMeshComponent* TrunkHit = MakeHISM(TEXT("TrunkCollision"), KWShapes::Cylinder(), White, true);
+	TrunkHit->SetVisibility(false);
 
-	// Abstand zur Strecke grob pruefen: Baeume nahe der Strecke bekommen Kollision (Sturz bei Kontakt)
-	auto NearTrack = [&Data](const FVector& P)
+	auto TrackDistSq = [&Data](const FVector& P)
 	{
-		for (int32 i = 0; i < Data.Track.Num(); i += 3)
-		{
-			if (FVector::DistSquared2D(Data.Track[i], P) < FMath::Square(3500.f)) return true;
-		}
-		return false;
+		double Best = TNumericLimits<double>::Max();
+		for (int32 i = 0; i < Data.Track.Num(); i += 3) Best = FMath::Min(Best, FVector::DistSquared2D(Data.Track[i], P));
+		return Best;
 	};
 
 	// Podest und Blickachse der Siegerehrungs-Kamera freihalten (Lage wie in AKWCrowd::BuildFinishArea)
@@ -63,38 +65,28 @@ void AKWForest::Build(const FKWWorldData& Data)
 		return FVector2D::DistSquared(Q, Podium) < FMath::Square(1300.0) || FVector2D::DistSquared(Q, PodiumCam) < FMath::Square(1000.0);
 	};
 
-	TArray<FTransform> TN, TF, S1, S2, S3, B1, B2;
+	TArray<FTransform> NearT[2][2], FarT[2], HitT;
+	int32 Idx = 0;
 	for (const FKWTree& T : Data.Trees)
 	{
-		const float Sc = T.Scale;
-		const FRotator Yaw(0.f, T.YawDeg, 0.f);
-		const FVector P = T.Pos;
-		if (InPodiumArea(P)) continue;
-		const bool bNear = NearTrack(P);
-		if (T.Kind == 0)
+		if (InPodiumArea(T.Pos)) continue;
+		++Idx;
+		const int32 Kind = T.Kind == 0 ? 0 : 1;      // 0 = Fichte ~24 m, 1 = Buche ~20 m
+		const double DistSq = TrackDistSq(T.Pos);
+		const FTransform Tr(FRotator(0.f, T.YawDeg, 0.f), T.Pos, FVector(T.Scale));
+		if (DistSq < FMath::Square(9000.0)) NearT[Kind][Idx % 2].Add(Tr);
+		else FarT[Kind].Add(Tr);
+		if (DistSq < FMath::Square(3500.0))
 		{
-			// Fichte ~ 20-30 m: Stamm + drei gestaffelte Kegel
-			const float H = 2400.f * Sc;
-			(bNear ? TN : TF).Add(FTransform(Yaw, P + FVector(0, 0, H * 0.25f), FVector(0.5f * Sc, 0.5f * Sc, H * 0.5f / 100.f)));
-			S1.Add(FTransform(Yaw, P + FVector(0, 0, H * 0.36f), FVector(6.4f * Sc, 6.4f * Sc, H * 0.5f / 100.f)));
-			S2.Add(FTransform(Yaw, P + FVector(0, 0, H * 0.58f), FVector(4.6f * Sc, 4.6f * Sc, H * 0.42f / 100.f)));
-			S3.Add(FTransform(Yaw, P + FVector(0, 0, H * 0.8f), FVector(2.6f * Sc, 2.6f * Sc, H * 0.36f / 100.f)));
-		}
-		else
-		{
-			// Buche ~ 18-25 m: Stamm + zwei Kronenkugeln
-			const float H = 2000.f * Sc;
-			(bNear ? TN : TF).Add(FTransform(Yaw, P + FVector(0, 0, H * 0.3f), FVector(0.7f * Sc, 0.7f * Sc, H * 0.6f / 100.f)));
-			B1.Add(FTransform(Yaw, P + FVector(0, 0, H * 0.68f), FVector(9.f * Sc, 8.f * Sc, 8.f * Sc)));
-			B2.Add(FTransform(Yaw, P + FVector(250.f * Sc, -150.f * Sc, H * 0.82f), FVector(6.f * Sc, 6.f * Sc, 5.5f * Sc)));
+			const float R = (Kind == 0 ? 0.5f : 0.7f) * T.Scale;
+			HitT.Add(FTransform(FRotator::ZeroRotator, T.Pos + FVector(0, 0, 400.f), FVector(R, R, 10.f)));
 		}
 	}
-	TrunkNear->AddInstances(TN, false);
-	TrunkFar->AddInstances(TF, false);
-	Spruce1->AddInstances(S1, false);
-	Spruce2->AddInstances(S2, false);
-	Spruce3->AddInstances(S3, false);
-	Beech->AddInstances(B1, false);
-	Beech2->AddInstances(B2, false);
+	for (int32 k = 0; k < 2; ++k)
+	{
+		for (int32 v = 0; v < 2; ++v) Near[k][v]->AddInstances(NearT[k][v], false);
+		Far[k]->AddInstances(FarT[k], false);
+	}
+	TrunkHit->AddInstances(HitT, false);
 	// Zuschauer stehen in AKWCrowd (animiert).
 }

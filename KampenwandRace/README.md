@@ -24,8 +24,8 @@ gegen fünf KI-Fahrer. Gelände, Strecke, Sprünge und Gondelbahn kommen aus den
 | Wind | Stämme biegen sich dezent, die Kronen wandern passend mit (Material `M_Kampenwand_Farbe`) |
 | Ton | Komplett synthetisch zur Laufzeit erzeugt: Musik passend zur Spielphase, Fahrtwind, Reifen, Landungen, Publikum, Countdown |
 
-Bike, Fahrer und Bäume sind vorerst aus Grundformen gebaut, damit das Projekt ohne fremde Assets läuft.
-Sie lassen sich später durch Modelle aus Fab (z. B. kostenlose Megascans-Bäume) ersetzen.
+Fahrer, Zuschauer, Laufräder und Bäume sind eigene Modelle aus `Content/KampenwandData/meshes.bin`, die das Spiel beim Start lädt.
+Erzeugt werden sie von `../Tools/make_ue_meshes.py`, fremde Assets sind nicht nötig. Rahmen, Gämsen, Gondeln und Gebäude bestehen noch aus Grundformen.
 
 ## Spielen ohne Editor
 
@@ -90,6 +90,7 @@ KampenwandRace/
     KWHUD          Anzeige
     KWPlayerController  Tastatur/Gamepad
 ../Tools/prepare_ue_data.py   erzeugt world.json und die Heightmap aus ../geodata
+../Tools/make_ue_meshes.py    erzeugt meshes.bin (braucht numpy, scikit-image, fast_simplification)
 ```
 
 Die Daten neu erzeugen (z. B. wenn DGM1 Bayern als bessere Heightmap vorliegt):
@@ -100,4 +101,4 @@ und in `world.json` unter `landscape`.
 
 - Geländedaten sind noch die groben AWS-Terrain-Tiles (Gipfel ~1600 statt 1669 m). Mit DGM1 Bayern (1 m) wird es deutlich genauer.
 - Die Lage der Gondelbahn-Stationen ist aus Start und Ziel der Strecke abgeleitet, nicht vermessen.
-- Grafik der Fahrer/Bikes/Bäume ist Platzhalter aus Grundformen.
+- Die Modelle aus `meshes.bin` sind noch nicht in Unreal getestet (Stand: nur in der Vorschau geprüft).

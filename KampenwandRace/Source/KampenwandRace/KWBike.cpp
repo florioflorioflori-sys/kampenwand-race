@@ -153,13 +153,8 @@ AKWBike::AKWBike()
 	// --- Fahrer-Teile ---
 	Pelvis = MakePart(RiderRoot, TEXT("Pelvis"), SphM);
 	Torso = MakePart(RiderRoot, TEXT("Torso"), CylM);
-	Backpack = MakePart(RiderRoot, TEXT("Backpack"), CubeM);
 	Neck = MakePart(RiderRoot, TEXT("Neck"), CylM);
-	Head = MakePart(RiderRoot, TEXT("Head"), SphM);
 	Helmet = MakePart(RiderRoot, TEXT("Helmet"), SphM);
-	ChinBar = MakePart(RiderRoot, TEXT("ChinBar"), CubeM);
-	Goggles = MakePart(RiderRoot, TEXT("Goggles"), CubeM);
-	Peak = MakePart(RiderRoot, TEXT("Peak"), CubeM);
 	UpperArmL = MakePart(RiderRoot, TEXT("UpperArmL"), CylM);
 	UpperArmR = MakePart(RiderRoot, TEXT("UpperArmR"), CylM);
 	ForeArmL = MakePart(RiderRoot, TEXT("ForeArmL"), CylM);
@@ -170,8 +165,6 @@ AKWBike::AKWBike()
 	ThighR = MakePart(RiderRoot, TEXT("ThighR"), CylM);
 	ShinL = MakePart(RiderRoot, TEXT("ShinL"), CylM);
 	ShinR = MakePart(RiderRoot, TEXT("ShinR"), CylM);
-	KneePadL = MakePart(RiderRoot, TEXT("KneePadL"), SphM);
-	KneePadR = MakePart(RiderRoot, TEXT("KneePadR"), SphM);
 	ShoeL = MakePart(RiderRoot, TEXT("ShoeL"), CubeM);
 	ShoeR = MakePart(RiderRoot, TEXT("ShoeR"), CubeM);
 
@@ -216,6 +209,21 @@ void AKWBike::BeginPlay()
 	Super::BeginPlay();
 	Frame->OnComponentHit.AddDynamic(this, &AKWBike::OnFrameHit);
 
+	// ausgearbeitete Fahrerteile (im Konstruktor stehen nur Platzhalter, die Modelle entstehen erst zur Laufzeit)
+	auto Use = [](UStaticMeshComponent* C, const TCHAR* Name)
+	{
+		if (UStaticMesh* M = KWShapes::Mesh(Name)) C->SetStaticMesh(M);
+	};
+	Use(Pelvis, TEXT("RiderPelvis"));
+	Use(Torso, TEXT("RiderTorso"));
+	Use(Helmet, TEXT("RiderHelmet"));
+	for (UStaticMeshComponent* C : { UpperArmL, UpperArmR }) Use(C, TEXT("RiderUpperArm"));
+	for (UStaticMeshComponent* C : { ForeArmL, ForeArmR }) Use(C, TEXT("RiderForeArm"));
+	for (UStaticMeshComponent* C : { HandL, HandR }) Use(C, TEXT("RiderHand"));
+	for (UStaticMeshComponent* C : { ThighL, ThighR }) Use(C, TEXT("RiderThigh"));
+	for (UStaticMeshComponent* C : { ShinL, ShinR }) Use(C, TEXT("RiderShin"));
+	for (UStaticMeshComponent* C : { ShoeL, ShoeR }) Use(C, TEXT("RiderShoe"));
+
 	BuildWheelVisual(FrontPivot, 0);
 	BuildWheelVisual(RearPivot, 3);
 
@@ -243,17 +251,9 @@ void AKWBike::BuildWheelVisual(USceneComponent* Pivot, int32 Index)
 	UInstancedStaticMeshComponent* Spokes = WheelISMs[Index + 2];
 	Tire->ClearInstances(); Rim->ClearInstances(); Spokes->ClearInstances();
 
-	const int32 Segs = 30;
-	for (int32 i = 0; i < Segs; ++i)
-	{
-		const float A = 2.f * PI * i / Segs;
-		const FVector Radial(FMath::Cos(A), 0.f, FMath::Sin(A));
-		const FVector Tangent(-FMath::Sin(A), 0.f, FMath::Cos(A));
-		const FRotator R = FRotationMatrix::MakeFromXZ(Tangent, Radial).Rotator();
-		const float SegLen = 2.f * PI * 34.f / Segs * 1.08f;
-		Tire->AddInstance(FTransform(R, Radial * 34.f, FVector(SegLen / 100.f, 0.064f, 0.066f)));
-		Rim->AddInstance(FTransform(R, Radial * 29.5f, FVector(SegLen * 0.88f / 100.f, 0.03f, 0.03f)));
-	}
+	// Reifen mit Stollen und Felge in einem Modell
+	if (UStaticMesh* M = KWShapes::Mesh(TEXT("Wheel"))) Tire->SetStaticMesh(M);
+	Tire->AddInstance(FTransform::Identity);
 	// Speichen, Nabe, Bremsscheibe
 	for (int32 i = 0; i < 16; ++i)
 	{
@@ -276,9 +276,8 @@ void AKWBike::ApplyColors()
 	UMaterialInstanceDynamic* Dark = KWShapes::Color(this, FLinearColor(0.07f, 0.07f, 0.08f));
 	UMaterialInstanceDynamic* Silver = KWShapes::Color(this, FLinearColor(0.55f, 0.56f, 0.58f));
 	UMaterialInstanceDynamic* Gold = KWShapes::Color(this, FLinearColor(0.75f, 0.45f, 0.08f));
-	UMaterialInstanceDynamic* Skin = KWShapes::Color(this, FLinearColor(0.72f, 0.48f, 0.36f));
 	UMaterialInstanceDynamic* Lens = KWShapes::Color(this, FLinearColor(0.9f, 0.35f, 0.02f));
-	UMaterialInstanceDynamic* HelmetM = KWShapes::Color(this, JerseyColor * 0.6f + FLinearColor(0.35f, 0.35f, 0.35f));
+	UMaterialInstanceDynamic* HelmetM = KWShapes::Color(this, JerseyColor * 0.85f + FLinearColor(0.03f, 0.03f, 0.03f));
 
 	WheelISMs[0]->SetMaterial(0, Black); WheelISMs[3]->SetMaterial(0, Black);
 	WheelISMs[1]->SetMaterial(0, Dark); WheelISMs[4]->SetMaterial(0, Dark);
@@ -291,10 +290,9 @@ void AKWBike::ApplyColors()
 
 	for (UStaticMeshComponent* C : { Torso, UpperArmL, UpperArmR, ForeArmL, ForeArmR }) C->SetMaterial(0, Jersey);
 	for (UStaticMeshComponent* C : { Pelvis, ThighL, ThighR, ShinL, ShinR }) C->SetMaterial(0, Pants);
-	for (UStaticMeshComponent* C : { HandL, HandR, ShoeL, ShoeR, KneePadL, KneePadR, Backpack }) C->SetMaterial(0, Black);
-	for (UStaticMeshComponent* C : { Head, Neck }) C->SetMaterial(0, Skin);
-	for (UStaticMeshComponent* C : { Helmet, ChinBar, Peak }) C->SetMaterial(0, HelmetM);
-	Goggles->SetMaterial(0, Lens);
+	for (UStaticMeshComponent* C : { ShoeL, ShoeR }) C->SetMaterial(0, Black);
+	for (UStaticMeshComponent* C : { Neck }) C->SetMaterial(0, Black);   // Halskrause
+	for (UStaticMeshComponent* C : { Helmet, HandL, HandR }) C->SetMaterial(0, HelmetM);
 }
 
 void AKWBike::SetupRider(const FString& InName, const FLinearColor& Jersey, const FLinearColor& Pants, const FLinearColor& BikeColor, bool bInAI, float InSkill, float InLane)
@@ -332,7 +330,7 @@ void AKWBike::ToggleCamera()
 	ChaseCam->SetActive(!bHelmetCam);
 	HelmetCam->SetActive(bHelmetCam);
 	// Im Helm-Modus Kopf/Helm ausblenden, damit sie nicht ins Bild ragen
-	for (UStaticMeshComponent* C : { Head, Helmet, ChinBar, Goggles, Peak, Neck })
+	for (UStaticMeshComponent* C : { Helmet, Neck })
 	{
 		C->SetOwnerNoSee(bHelmetCam);
 	}
@@ -857,7 +855,7 @@ void AKWBike::UpdateRiderRig()
 	const FVector Hip = HipNeutral + RiderOffsetM * 100.f;
 	const float Drop = -RiderOffsetM.Z * 100.f;          // cm tiefer als neutral
 
-	Pelvis->SetRelativeTransform(FTransform(FRotator::ZeroRotator, Hip, FVector(0.28f, 0.34f, 0.24f)));
+	Pelvis->SetRelativeTransform(FTransform(FRotator(-18.f, 0.f, 0.f), Hip));
 
 	// Beine
 	for (int32 Side = -1; Side <= 1; Side += 2)
@@ -867,10 +865,9 @@ void AKWBike::UpdateRiderRig()
 		FVector Ankle = Pedal + FVector(-3.f, 0.f, 7.f);
 		const FVector HipSide = Hip + FVector(0.f, Side * 10.f, -2.f);
 		const FVector Knee = SolveJoint(HipSide, Ankle, ThighCm, ShinCm, FVector(1.f, Side * 0.18f, 0.25f));
-		KWShapes::PlaceBetween(Side < 0 ? ThighL : ThighR, HipSide, Knee, 7.6f);
-		KWShapes::PlaceBetween(Side < 0 ? ShinL : ShinR, Knee, Ankle, 5.6f);
-		(Side < 0 ? KneePadL : KneePadR)->SetRelativeTransform(FTransform(FRotator::ZeroRotator, Knee + FVector(2.f, 0, 0), FVector(0.14f, 0.13f, 0.15f)));
-		(Side < 0 ? ShoeL : ShoeR)->SetRelativeTransform(KWShapes::Box(Ankle + FVector(4.f, 0.f, -5.f), FVector(27.f, 10.f, 8.f)));
+		(Side < 0 ? ThighL : ThighR)->SetRelativeTransform(KWShapes::Limb(HipSide, Knee, 43.f, FVector::ForwardVector));
+		(Side < 0 ? ShinL : ShinR)->SetRelativeTransform(KWShapes::Limb(Knee, Ankle, 41.f, FVector::ForwardVector));   // mit Knieschoner
+		(Side < 0 ? ShoeL : ShoeR)->SetRelativeTransform(FTransform(Ankle));
 	}
 
 	// Oberkoerper: je tiefer, desto flacher; in der Luft leicht aufrecht
@@ -891,19 +888,16 @@ void AKWBike::UpdateRiderRig()
 		ShoulderC += (((GripL + GripR) * 0.5f) - ShoulderC).GetSafeNormal() * Excess;
 	}
 
-	KWShapes::PlaceBetween(Torso, Hip + FVector(0, 0, 4.f), ShoulderC - FVector(2.f, 0, 3.f), 15.5f, 18.f);
-	const FVector Back = (ShoulderC - Hip).GetSafeNormal();
-	const FVector BackNormal = FVector::CrossProduct(FVector::RightVector, Back).GetSafeNormal();
-	Backpack->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZX(Back, BackNormal).ToQuat(), FMath::Lerp(Hip, ShoulderC, 0.55f) - BackNormal * 14.f, FVector(0.08f, 0.24f, 0.32f)));
+	Torso->SetRelativeTransform(KWShapes::Limb(Hip + FVector(0, 0, 2.f), ShoulderC, 46.f, FVector::ForwardVector));   // mit Rucksack
 
 	for (int32 Side = -1; Side <= 1; Side += 2)
 	{
 		const FVector Shoulder = ShoulderC + FVector(0.f, Side * 19.f, 0.f);
 		FVector Hand = Side < 0 ? GripL : GripR;
 		const FVector Elbow = SolveJoint(Shoulder, Hand, UpperArmCm, ForeArmCm, FVector(-0.3f, Side * (1.f + FMath::Clamp(Drop * 0.03f, 0.f, 0.6f)), -0.4f + FMath::Clamp(Drop * 0.012f, 0.f, 0.3f)));   // Ellbogen gehen beim Abfedern nach aussen
-		KWShapes::PlaceBetween(Side < 0 ? UpperArmL : UpperArmR, Shoulder, Elbow, 5.2f);
-		KWShapes::PlaceBetween(Side < 0 ? ForeArmL : ForeArmR, Elbow, Hand, 4.4f);
-		(Side < 0 ? HandL : HandR)->SetRelativeTransform(FTransform(FRotator::ZeroRotator, Hand, FVector(0.1f, 0.09f, 0.09f)));
+		(Side < 0 ? UpperArmL : UpperArmR)->SetRelativeTransform(KWShapes::Limb(Shoulder, Elbow, 29.f, FVector::ForwardVector));
+		(Side < 0 ? ForeArmL : ForeArmR)->SetRelativeTransform(KWShapes::Limb(Elbow, Hand, 28.f, FVector::UpVector));
+		(Side < 0 ? HandL : HandR)->SetRelativeTransform(FTransform(SteerQ, Hand));
 	}
 
 	// Kopf: dreht sich in die Kurve (Blick zum Kurvenausgang), in der Luft Blick zur Landung
@@ -911,16 +905,8 @@ void AKWBike::UpdateRiderRig()
 	const float HeadYawDeg = FMath::Clamp(SteerSmoothed * 32.f, -40.f, 40.f);
 	const float HeadPitchDeg = IsAirborne() ? 10.f : FMath::Clamp(Drop * 0.4f, -4.f, 10.f);
 	const FQuat HeadQ = FQuat(FRotator(-HeadPitchDeg, HeadYawDeg, 0.f));
-	auto HeadT = [&](const FVector& Off, const FVector& Scale, const FRotator& Rot)
-	{
-		return FTransform(HeadQ * FQuat(Rot), HeadC + HeadQ.RotateVector(Off), Scale);
-	};
-	KWShapes::PlaceBetween(Neck, ShoulderC, HeadC, 5.f);
-	Head->SetRelativeTransform(HeadT(FVector::ZeroVector, FVector(0.2f, 0.18f, 0.22f), FRotator::ZeroRotator));
-	Helmet->SetRelativeTransform(HeadT(FVector(-1.f, 0, 2.5f), FVector(0.29f, 0.26f, 0.27f), FRotator(-8.f, 0, 0)));
-	ChinBar->SetRelativeTransform(HeadT(FVector(11.f, 0.f, -8.f), FVector(0.08f, 0.18f, 0.07f), FRotator(20.f, 0, 0)));
-	Goggles->SetRelativeTransform(HeadT(FVector(12.f, 0.f, 2.f), FVector(0.04f, 0.2f, 0.06f), FRotator::ZeroRotator));
-	Peak->SetRelativeTransform(HeadT(FVector(13.f, 0.f, 11.f), FVector(0.12f, 0.2f, 0.015f), FRotator(12.f, 0, 0)));
+	KWShapes::PlaceBetween(Neck, ShoulderC, HeadC, 5.6f);
+	Helmet->SetRelativeTransform(FTransform(HeadQ, HeadC));   // Helm mit Brille, Schirm und Gesicht
 
 	if (bHelmetCam)
 	{

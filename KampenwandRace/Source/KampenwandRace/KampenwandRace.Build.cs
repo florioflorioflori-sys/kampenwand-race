@@ -6,7 +6,8 @@ public class KampenwandRace : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "InputCore", "Json", "PhysicsCore", "ProceduralMeshComponent"
+			"Core", "CoreUObject", "Engine", "InputCore", "Json", "PhysicsCore", "ProceduralMeshComponent",
+			"MeshDescription", "StaticMeshDescription"
 		});
 	}
 }

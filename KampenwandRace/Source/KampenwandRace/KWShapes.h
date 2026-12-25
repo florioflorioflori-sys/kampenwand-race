@@ -15,6 +15,15 @@ namespace KWShapes
 	UStaticMesh* Sphere();
 	UStaticMesh* Cone();
 
+	/** Detailliertes Modell aus Content/KampenwandData/meshes.bin (erzeugt von Tools/make_ue_meshes.py), z. B.
+	 *  "RiderTorso", "HeadPony", "Spruce0". Masse in cm, Blickrichtung +X. Wird beim ersten Abruf gebaut. */
+	UStaticMesh* Mesh(const TCHAR* Name);
+	/** false, wenn meshes.bin fehlt oder beschaedigt ist. */
+	bool MeshesAvailable();
+
+	/** Glied (Ursprung = Gelenk, Laenge RestLen entlang +Z) von A nach B legen; seine Vorderseite (+X) zeigt moeglichst nach Fwd. */
+	FTransform Limb(const FVector& A, const FVector& B, float RestLen, const FVector& Fwd, float Thickness = 1.f);
+
 	/** Einfarbiges Material (Parameter "Color"). Nimmt /Game/Kampenwand/M_Kampenwand_Farbe, falls vorhanden
 	 *  (erzeugt von Content/Python/kampenwand_setup.py), sonst BasicShapeMaterial der Engine.
 	 *  SwayCm > 0 laesst das Teil im Wind schwanken (nur mit M_Kampenwand_Farbe): Auslenkung in cm;

@@ -153,13 +153,8 @@ protected:
 	// Fahrer-Teile
 	UPROPERTY() UStaticMeshComponent* Pelvis;
 	UPROPERTY() UStaticMeshComponent* Torso;
-	UPROPERTY() UStaticMeshComponent* Backpack;
 	UPROPERTY() UStaticMeshComponent* Neck;
-	UPROPERTY() UStaticMeshComponent* Head;
 	UPROPERTY() UStaticMeshComponent* Helmet;
-	UPROPERTY() UStaticMeshComponent* ChinBar;
-	UPROPERTY() UStaticMeshComponent* Goggles;
-	UPROPERTY() UStaticMeshComponent* Peak;
 	UPROPERTY() UStaticMeshComponent* UpperArmL;
 	UPROPERTY() UStaticMeshComponent* UpperArmR;
 	UPROPERTY() UStaticMeshComponent* ForeArmL;
@@ -170,8 +165,6 @@ protected:
 	UPROPERTY() UStaticMeshComponent* ThighR;
 	UPROPERTY() UStaticMeshComponent* ShinL;
 	UPROPERTY() UStaticMeshComponent* ShinR;
-	UPROPERTY() UStaticMeshComponent* KneePadL;
-	UPROPERTY() UStaticMeshComponent* KneePadR;
 	UPROPERTY() UStaticMeshComponent* ShoeL;
 	UPROPERTY() UStaticMeshComponent* ShoeR;
 

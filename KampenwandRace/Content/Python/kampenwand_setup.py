@@ -143,7 +143,22 @@ def build_color_material():
     col.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1.0))
     rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -500, 250)
     rough.set_editor_property("r", 0.8)
-    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # Vertexfarbe der Modelle (als Wurzel kodiert); Alpha 1 = mit der Instanzfarbe multiplizieren. Grundformen haben Weiss.
+    vc = mel.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -750, 100)
+    mix = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -250, 0)
+    mix.set_editor_property("code", "float3 v = VC.rgb * VC.rgb; return lerp(v, v * Tint.rgb, Mask);")
+    mix.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    mix.set_editor_property("description", "Kampenwand Farbe")
+    mix_inputs = []
+    for name in ("VC", "Tint", "Mask"):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", name)
+        mix_inputs.append(ci)
+    mix.set_editor_property("inputs", mix_inputs)
+    mel.connect_material_expressions(vc, "", mix, "VC")
+    mel.connect_material_expressions(col, "", mix, "Tint")
+    mel.connect_material_expressions(vc, "A", mix, "Mask")
+    mel.connect_material_property(mix, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
     try:

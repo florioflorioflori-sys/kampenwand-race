@@ -11,7 +11,7 @@ class AKWTrack;
 class AKWBike;
 struct FKWWorldData;
 
-/** Ein Zuschauer aus Grundformen. Die Instanz-Indizes zeigen in die ISM-Komponenten von AKWCrowd. */
+/** Ein Zuschauer aus ausgearbeiteten Teilen (KWShapes::Mesh). Parts merkt sich seine Instanzen in fester Reihenfolge. */
 struct FKWPerson
 {
 	FVector Home = FVector::ZeroVector;   // Standplatz
@@ -19,10 +19,11 @@ struct FKWPerson
 	float HomeYaw = 0.f;
 	float Height = 1.f;
 	float Phase = 0.f;
-	int32 Shirt = 0;
+	int32 Kind = 0;          // 0 Jeans + Shirt, 1 Shorts + Top, 2 Lederhose + Karohemd, 3 Dirndl
+	FLinearColor ShirtColor = FLinearColor::White;
+	FLinearColor HairColor = FLinearColor::Black;
 	int32 Gear = 0;          // 0 nichts, 1 Regenschirm, 2 Regenhaut
 	bool bPhone = false;     // filmt mit dem Handy
-	bool bHat = false;       // Trachtenhut statt Haare
 	bool bFilmer = false;    // steht auf der Fahrbahn und springt weg
 	bool bAlwaysCheer = false;
 	int32 Style = 0;         // Art des Wegspringens: 0 Hupfer, 1 Hechtsprung, 2 Rueckwaertsstolpern
@@ -36,7 +37,8 @@ struct FKWPerson
 	bool bFleeing = false;
 	bool bPosed = false;
 
-	int32 Idx[12] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+	struct FPart { UInstancedStaticMeshComponent* Comp = nullptr; int32 Index = -1; };
+	TArray<FPart> Parts;
 };
 
 /**
@@ -65,22 +67,17 @@ private:
 	UInstancedStaticMeshComponent* MakeISM(const FString& Name, UStaticMesh* Mesh, const FLinearColor& Color);
 	int32 AddPerson(const FVector& Pos, float YawDeg, int32 Seed);
 	void Pose(FKWPerson& P, const FVector& Pos, float YawDeg, float PitchDeg, float Cheer, float Time, bool bAdd);
-	void Emit(UInstancedStaticMeshComponent* C, int32& Idx, int32 Offset, const FTransform& T, bool bAdd);
+	/** Komponente fuer Modell + Farbe, wird beim ersten Bedarf angelegt. */
+	UInstancedStaticMeshComponent* Part(const TCHAR* MeshName, const FLinearColor& Color);
 	FVector GroundAt(const FVector& P) const;
 	void BuildChamois(const FKWWorldData& Data);
 	void BuildFinishArea();
 	UTextRenderComponent* MakeText(const FString& S, const FVector& Loc, const FRotator& Rot, float Size, const FColor& Color);
 
 	UPROPERTY() TArray<UInstancedStaticMeshComponent*> All;
-	UPROPERTY() TArray<UInstancedStaticMeshComponent*> Shirts;
-	UPROPERTY() UInstancedStaticMeshComponent* Legs = nullptr;
-	UPROPERTY() UInstancedStaticMeshComponent* Heads = nullptr;
-	UPROPERTY() UInstancedStaticMeshComponent* Hair = nullptr;
-	UPROPERTY() UInstancedStaticMeshComponent* Hats = nullptr;
+	UPROPERTY() TMap<FName, UInstancedStaticMeshComponent*> PartComps;
 	UPROPERTY() UInstancedStaticMeshComponent* Sticks = nullptr;
 	UPROPERTY() UInstancedStaticMeshComponent* Phones = nullptr;
-	UPROPERTY() UInstancedStaticMeshComponent* Ponchos = nullptr;
-	UPROPERTY() TArray<UInstancedStaticMeshComponent*> Umbrellas;
 	UPROPERTY() UInstancedStaticMeshComponent* Props = nullptr;       // Podest, Stative, Rueckwand
 	UPROPERTY() UInstancedStaticMeshComponent* PropsDark = nullptr;
 	UPROPERTY() TArray<UTextRenderComponent*> Texts;

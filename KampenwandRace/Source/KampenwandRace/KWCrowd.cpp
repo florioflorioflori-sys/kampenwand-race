@@ -12,8 +12,28 @@
 
 namespace
 {
-	constexpr int32 SlotLegs = 0, SlotShirt = 1, SlotHead = 2, SlotTop = 3, SlotGear = 4, SlotStick = 5, SlotPhone = 6;
-	constexpr int32 NumBaseShirts = 8;
+	const FLinearColor ShirtColors[8] = {
+		FLinearColor(0.75f, 0.06f, 0.05f), FLinearColor(0.05f, 0.2f, 0.6f), FLinearColor(0.85f, 0.6f, 0.06f),
+		FLinearColor(0.07f, 0.35f, 0.12f), FLinearColor(0.85f, 0.85f, 0.85f), FLinearColor(0.75f, 0.12f, 0.35f),
+		FLinearColor(0.04f, 0.42f, 0.48f), FLinearColor(0.2f, 0.08f, 0.35f) };
+	const FLinearColor HairColors[4] = {
+		FLinearColor(0.035f, 0.022f, 0.015f), FLinearColor(0.12f, 0.06f, 0.028f), FLinearColor(0.55f, 0.36f, 0.13f), FLinearColor(0.27f, 0.09f, 0.03f) };
+	const FLinearColor UmbrellaColors[3] = { FLinearColor(0.7f, 0.05f, 0.08f), FLinearColor(0.08f, 0.2f, 0.7f), FLinearColor(0.1f, 0.45f, 0.18f) };
+	const TCHAR* LowerMesh[4] = { TEXT("Lower_jeans"), TEXT("Lower_shorts"), TEXT("Lower_leder"), TEXT("Lower_dirndl") };
+	const TCHAR* UpperMesh[4] = { TEXT("Upper_shirt"), TEXT("Upper_top"), TEXT("Upper_leder"), TEXT("Upper_dirndl") };
+	const TCHAR* HeadMesh[4] = { TEXT("HeadM"), TEXT("HeadPony"), TEXT("HeadHat"), TEXT("HeadLong") };
+
+	/** Ellbogen zwischen Schulter und Hand; Pole gibt an, wohin er zeigt. Zu weit entfernte Haende werden herangeholt. */
+	FVector CrowdElbow(const FVector& Shoulder, FVector& Hand, double Upper, double Fore, const FVector& Pole)
+	{
+		FVector D = Hand - Shoulder;
+		const double Dist = FMath::Clamp(D.Size(), FMath::Abs(Upper - Fore) + 1.0, Upper + Fore - 0.3);
+		D = D.GetSafeNormal();
+		Hand = Shoulder + D * Dist;
+		const double Along = (Upper * Upper - Fore * Fore + Dist * Dist) / (2.0 * Dist);
+		const double Out = FMath::Sqrt(FMath::Max(Upper * Upper - Along * Along, 0.0));
+		return Shoulder + D * Along + (Pole - D * FVector::DotProduct(Pole, D)).GetSafeNormal() * Out;
+	}
 }
 
 AKWCrowd::AKWCrowd()
@@ -28,10 +48,19 @@ UInstancedStaticMeshComponent* AKWCrowd::MakeISM(const FString& Name, UStaticMes
 	C->SetStaticMesh(Mesh);
 	C->SetMaterial(0, KWShapes::Color(this, Color));
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	C->SetCullDistances(0, 45000);
+	C->SetCullDistances(0, 35000);
 	C->SetupAttachment(RootComponent);
 	C->RegisterComponent();
 	All.Add(C);
+	return C;
+}
+
+UInstancedStaticMeshComponent* AKWCrowd::Part(const TCHAR* MeshName, const FLinearColor& Color)
+{
+	const FString Key = FString::Printf(TEXT("%s_%s"), MeshName, *Color.ToFColor(true).ToHex());
+	if (UInstancedStaticMeshComponent** Found = PartComps.Find(FName(*Key))) return *Found;
+	UInstancedStaticMeshComponent* C = MakeISM(Key, KWShapes::Mesh(MeshName), Color);
+	PartComps.Add(FName(*Key), C);
 	return C;
 }
 
@@ -70,72 +99,87 @@ int32 AKWCrowd::AddPerson(const FVector& Pos, float YawDeg, int32 Seed)
 	P.Yaw = YawDeg;
 	P.Height = 0.9f + 0.14f * ((Seed * 37) % 10) / 10.f;
 	P.Phase = Seed * 1.7f;
-	P.Shirt = Seed % NumBaseShirts;
+	P.Kind = (Seed + Seed / 8) % 4;      // gegen die Regenkleidung versetzt, damit alle Typen beides tragen
+	P.ShirtColor = ShirtColors[(Seed * 5 + Seed / 8) % 8];
+	P.HairColor = HairColors[(Seed / 4 + Seed) % 4];
 	P.Gear = (Seed % 8 == 3) ? 2 : (Seed % 8 == 6 ? 1 : 0);      // jeder 8. Regenhaut, jeder 8. Regenschirm
 	P.bPhone = (Seed % 5 == 2) && P.Gear != 1;
-	P.bHat = (Seed % 4 == 1);
 	return People.Add(P);
-}
-
-void AKWCrowd::Emit(UInstancedStaticMeshComponent* C, int32& Idx, int32 Offset, const FTransform& T, bool bAdd)
-{
-	if (!C) return;
-	if (bAdd)
-	{
-		const int32 N = C->AddInstance(T);
-		if (Offset == 0) Idx = N;
-	}
-	else if (Idx >= 0)
-	{
-		C->UpdateInstanceTransform(Idx + Offset, T, false, false, true);
-	}
 }
 
 void AKWCrowd::Pose(FKWPerson& P, const FVector& Pos, float YawDeg, float PitchDeg, float Cheer, float InTime, bool bAdd)
 {
+	const bool bFemale = (P.Kind % 2) == 1;
 	const float H = P.Height;
-	const float Bob = (P.Shirt % 3 == 0 || P.bAlwaysCheer) ? Cheer * FMath::Abs(FMath::Sin(InTime * 7.f + P.Phase)) * 10.f : 0.f;
+	const float Bob = (P.Kind == 1 || P.bAlwaysCheer) ? Cheer * FMath::Abs(FMath::Sin(InTime * 7.f + P.Phase)) * 10.f : 0.f;
 	const FTransform Base(FRotator(PitchDeg, YawDeg, 0.f), Pos + FVector(0, 0, Bob));
 	const FQuat Q = Base.GetRotation();
 	auto L = [&](float X, float Y, float Z) { return Base.TransformPosition(FVector(X, Y, Z) * H); };
+	const FVector Fwd = Q.GetForwardVector(), Up = Q.GetUpVector(), Right = Q.GetRightVector();
 
-	Emit(Legs, P.Idx[SlotLegs], 0, KWShapes::Between(L(0, -9, 0), L(0, -9, 90), 6.5f), bAdd);
-	Emit(Legs, P.Idx[SlotLegs], 1, KWShapes::Between(L(0, 9, 0), L(0, 9, 90), 6.5f), bAdd);
+	// Teile kommen immer in derselben Reihenfolge: beim Aufbau anlegen, danach nur verschieben
+	int32 Cursor = 0;
+	auto Emit = [&](UInstancedStaticMeshComponent* C, const FTransform& T)
+	{
+		if (!C) return;
+		if (bAdd)
+		{
+			FKWPerson::FPart NewPart;
+			NewPart.Comp = C;
+			NewPart.Index = C->AddInstance(T);
+			P.Parts.Add(NewPart);
+		}
+		else if (P.Parts.IsValidIndex(Cursor))
+		{
+			P.Parts[Cursor].Comp->UpdateInstanceTransform(P.Parts[Cursor].Index, T, false, false, true);
+		}
+		++Cursor;
+	};
+	auto Place = [&](const TCHAR* Name, const FLinearColor& Color, const FTransform& T)
+	{
+		Emit(bAdd ? Part(Name, Color) : (P.Parts.IsValidIndex(Cursor) ? P.Parts[Cursor].Comp : nullptr), T);
+	};
 
-	UInstancedStaticMeshComponent* Sh = Shirts.IsValidIndex(P.Shirt) ? Shirts[P.Shirt] : Shirts[0];
-	Emit(Sh, P.Idx[SlotShirt], 0, KWShapes::Between(L(0, 0, 85), L(0, 0, 150), 17.f, 13.f), bAdd);
+	const FTransform Body(Q, Pos + FVector(0, 0, Bob), FVector(H));
+	Place(LowerMesh[P.Kind], P.Kind == 3 ? P.ShirtColor : FLinearColor::White, Body);
+	Place(UpperMesh[P.Kind], P.ShirtColor, Body);
+
+	// Kopf nickt beim Jubeln leicht und legt sich etwas zur Seite
+	const FQuat HeadQ = Q * FQuat(FRotator(4.f * Cheer * FMath::Sin(InTime * 5.f + P.Phase), 0.f, 5.f * FMath::Sin(InTime * 0.8f + P.Phase)));
+	Place(HeadMesh[P.Kind], P.HairColor, FTransform(HeadQ, L(0, 0, bFemale ? 165.f : 166.f), FVector(H)));
+
+	const FLinearColor Sleeve = P.Kind == 3 ? FLinearColor(0.85f, 0.85f, 0.83f) : P.ShirtColor;
+	const float Thick = H * (bFemale ? 0.8f : 1.f);
 	for (int32 Side = -1; Side <= 1; Side += 2)
 	{
 		const float Wave = FMath::Sin(InTime * 9.f + P.Phase + Side);
-		const FVector Sh0 = L(0, Side * 20.f, 145);
-		FVector Hand = FMath::Lerp(L(5, Side * 24.f, 95), L(10, Side * (30.f + 8.f * Wave), 198.f + 6.f * Wave), Cheer);
-		if (Side > 0 && P.bPhone) Hand = L(30, 10, 152);          // filmt
-		if (Side < 0 && P.Gear == 1) Hand = L(15, -22, 125);      // haelt den Schirm
-		Emit(Sh, P.Idx[SlotShirt], Side < 0 ? 1 : 2, KWShapes::Between(Sh0, Hand, 4.5f), bAdd);
+		const FVector Shoulder = L(-2, Side * (bFemale ? 14.5f : 18.5f), 140);
+		// Haltung: Arme haengen -> Klatschen vor der Brust -> Arme hoch
+		const float ToClap = FMath::Clamp(Cheer * 2.f, 0.f, 1.f), ToUp = FMath::Clamp(Cheer * 2.f - 1.f, 0.f, 1.f);
+		const float Clap = FMath::Abs(FMath::Sin(InTime * 8.f + P.Phase));
+		const FVector WristClap = L(31.f, Side * (5.f + 9.f * Clap), 124.f), WristUp = L(10, Side * (30.f + 8.f * Wave), 187.f + 5.f * Wave);
+		const FVector PoleClap = Right * (Side * 0.7f) - Up;
+		FVector Wrist = FMath::Lerp(FMath::Lerp(L(5, Side * 23.f, 89.f), WristClap, ToClap), WristUp, ToUp);
+		FVector Pole = FMath::Lerp(FMath::Lerp(-Fwd + Right * (Side * 0.4f), PoleClap, ToClap), Right * Side - Up * 0.3f + Fwd * 0.3f, ToUp);
+		if (Side > 0 && P.bPhone) { Wrist = L(31, 9, 142); Pole = Right - Up; }           // filmt
+		if (Side < 0 && P.Gear == 1) { Wrist = L(22, -19, 118); Pole = -Up - Right * 0.5f; }  // haelt den Schirm
+		const FVector Elb = CrowdElbow(Shoulder, Wrist, 28.0 * H, 24.0 * H, Pole);
+		Place(TEXT("UpperArm"), Sleeve, KWShapes::Limb(Shoulder, Elb, 28.f, Fwd, Thick));
+		Place(TEXT("ForeArm"), FLinearColor::White, KWShapes::Limb(Elb, Wrist, 24.f, Fwd, Thick));
 	}
 
-	Emit(Heads, P.Idx[SlotHead], 0, FTransform(Q, L(0, 0, 165), FVector(0.22f * H)), bAdd);
-	if (P.bHat)
+	if (P.Gear == 1)
 	{
-		Emit(Hats, P.Idx[SlotTop], 0, KWShapes::Between(L(0, 0, 172), L(0, 0, 182), 13.f), bAdd);
-	}
-	else
-	{
-		Emit(Hair, P.Idx[SlotTop], 0, FTransform(Q, L(-3, 0, 168), FVector(0.235f * H)), bAdd);
-	}
-
-	if (P.Gear == 1 && Umbrellas.Num() > 0)
-	{
-		Emit(Umbrellas[P.Shirt % Umbrellas.Num()], P.Idx[SlotGear], 0, FTransform(Q, L(15, -22, 226), FVector(1.4f * H, 1.4f * H, 0.3f * H)), bAdd);
-		Emit(Sticks, P.Idx[SlotStick], 0, KWShapes::Between(L(15, -22, 120), L(15, -22, 218), 1.2f), bAdd);
+		Place(TEXT("Umbrella"), UmbrellaColors[FMath::FloorToInt(P.Phase) % 3], FTransform(Q, L(23, -19, 200), FVector(H)));
+		Emit(Sticks, KWShapes::Between(L(23, -19, 112), L(23, -19, 222), 1.f));
 	}
 	else if (P.Gear == 2)
 	{
-		Emit(Ponchos, P.Idx[SlotGear], 0, FTransform(Q, L(0, 0, 118), FVector(0.8f * H, 0.8f * H, 0.95f * H)), bAdd);
+		Place(TEXT("Poncho"), FLinearColor(0.85f, 0.62f, 0.04f), Body);
 	}
 	if (P.bPhone)
 	{
-		Emit(Phones, P.Idx[SlotPhone], 0, FTransform(Q, L(33, 10, 154), FVector(0.015f, 0.08f, 0.15f)), bAdd);
+		Emit(Phones, FTransform(Q, L(35, 8, 157), FVector(0.012f, 0.075f, 0.15f)));
 	}
 	P.bPosed = true;
 }
@@ -144,24 +188,8 @@ void AKWCrowd::Build(const FKWWorldData& Data, AKWTrack* InTrack)
 {
 	Track = InTrack;
 
-	const FLinearColor ShirtColors[NumBaseShirts] = {
-		FLinearColor(0.75f, 0.06f, 0.05f), FLinearColor(0.05f, 0.2f, 0.6f), FLinearColor(0.85f, 0.75f, 0.1f),
-		FLinearColor(0.1f, 0.45f, 0.15f), FLinearColor(0.9f, 0.9f, 0.9f), FLinearColor(0.8f, 0.25f, 0.5f),
-		FLinearColor(0.05f, 0.5f, 0.55f), FLinearColor(0.35f, 0.2f, 0.1f) };
-	for (int32 i = 0; i < NumBaseShirts; ++i)
-	{
-		Shirts.Add(MakeISM(FString::Printf(TEXT("Shirt%d"), i), KWShapes::Cylinder(), ShirtColors[i]));
-	}
-	Legs = MakeISM(TEXT("Legs"), KWShapes::Cylinder(), FLinearColor(0.12f, 0.1f, 0.08f));
-	Heads = MakeISM(TEXT("Heads"), KWShapes::Sphere(), FLinearColor(0.72f, 0.5f, 0.38f));
-	Hair = MakeISM(TEXT("Hair"), KWShapes::Sphere(), FLinearColor(0.1f, 0.06f, 0.03f));
-	Hats = MakeISM(TEXT("Hats"), KWShapes::Cylinder(), FLinearColor(0.15f, 0.25f, 0.12f));
 	Sticks = MakeISM(TEXT("Sticks"), KWShapes::Cylinder(), FLinearColor(0.05f, 0.05f, 0.05f));
 	Phones = MakeISM(TEXT("Phones"), KWShapes::Cube(), FLinearColor(0.02f, 0.02f, 0.03f));
-	Ponchos = MakeISM(TEXT("Ponchos"), KWShapes::Cone(), FLinearColor(0.9f, 0.8f, 0.1f));
-	Umbrellas.Add(MakeISM(TEXT("UmbrellaRed"), KWShapes::Cone(), FLinearColor(0.7f, 0.05f, 0.08f)));
-	Umbrellas.Add(MakeISM(TEXT("UmbrellaBlue"), KWShapes::Cone(), FLinearColor(0.08f, 0.2f, 0.7f)));
-	Umbrellas.Add(MakeISM(TEXT("UmbrellaGreen"), KWShapes::Cone(), FLinearColor(0.1f, 0.5f, 0.2f)));
 	Props = MakeISM(TEXT("Props"), KWShapes::Cube(), FLinearColor(0.85f, 0.85f, 0.88f));
 	PropsDark = MakeISM(TEXT("PropsDark"), KWShapes::Cylinder(), FLinearColor(0.04f, 0.04f, 0.05f));
 
@@ -169,7 +197,7 @@ void AKWCrowd::Build(const FKWWorldData& Data, AKWTrack* InTrack)
 	int32 Seed = 0;
 	for (const FKWSpectator& S : Data.Spectators)
 	{
-		AddPerson(S.Pos, S.YawDeg, Seed++);
+		AddPerson(GroundAt(S.Pos), S.YawDeg, Seed++);      // Hoehe vom tatsaechlichen Gelaende, sonst steckt mancher im Hang
 		const FRotator R(0.f, S.YawDeg, 0.f);
 		const FVector Fwd = R.RotateVector(FVector::ForwardVector), Right = R.RotateVector(FVector::RightVector);
 		const FVector P2 = S.Pos + Right * ((Seed % 2 ? 1.f : -1.f) * (95.f + (Seed * 13) % 50)) - Fwd * (40.f + (Seed * 7) % 60);
@@ -324,14 +352,13 @@ void AKWCrowd::StartCeremony(const TArray<AKWBike*>& Top3, FVector& OutCamLoc, F
 	{
 		const AKWBike* B = Top3[i];
 		if (!B) continue;
-		Shirts.Add(MakeISM(FString::Printf(TEXT("Winner%d"), i), KWShapes::Cylinder(), B->GetJerseyColor()));
 		const FVector Pos = PodiumC + Side * Offs[i] + Up * Heights[i];
 		const int32 Idx = AddPerson(Pos, Rot.Yaw, 1000 + i);
 		FKWPerson& P = People[Idx];
-		P.Shirt = Shirts.Num() - 1;
+		P.Kind = (B->RiderName.StartsWith(TEXT("Vroni")) || B->RiderName.StartsWith(TEXT("Resi"))) ? 1 : 0;
+		P.ShirtColor = B->GetJerseyColor();
 		P.Gear = 0;
 		P.bPhone = false;
-		P.bHat = false;
 		P.bAlwaysCheer = true;
 		P.Cheer = 1.f;
 		Pose(P, P.Home, P.HomeYaw, 0.f, 1.f, Time, true);

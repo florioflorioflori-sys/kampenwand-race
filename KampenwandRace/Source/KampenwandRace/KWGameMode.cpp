@@ -4,6 +4,7 @@
 #include "KWGondolaLift.h"
 #include "KWForest.h"
 #include "KWCrowd.h"
+#include "KWShapes.h"
 #include "KWTerrain.h"
 #include "KWSound.h"
 #include "Camera/CameraActor.h"
@@ -57,6 +58,12 @@ void AKWGameMode::EnsureWorld()
 	if (!Data.bLoaded)
 	{
 		WorldError = Data.Error;
+		return;
+	}
+
+	if (!KWShapes::MeshesAvailable())
+	{
+		WorldError = TEXT("Content/KampenwandData/meshes.bin fehlt");
 		return;
 	}
 

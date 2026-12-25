@@ -21,7 +21,7 @@ Sie lassen sich später durch Modelle aus Fab (z. B. kostenlose Megascans-Bäume
 
 ## Einrichten (einmalig, Windows)
 
-Voraussetzung: Epic Games Launcher mit **Unreal Engine 5.4 oder neuer** und **Visual Studio 2022**
+Voraussetzung: Epic Games Launcher mit **Unreal Engine 5.9** (im Projekt voreingestellt, ältere 5.x-Versionen gehen nach Umstellen der Engine-Version ebenfalls) und **Visual Studio 2022**
 mit den Workloads „Spieleentwicklung mit C++“ und „Desktopentwicklung mit C++“.
 
 1. **Projekt holen:** Ordner `KampenwandRace` in einen kurzen Pfad ohne Umlaute legen, z. B. `C:\Spiele\KampenwandRace`.

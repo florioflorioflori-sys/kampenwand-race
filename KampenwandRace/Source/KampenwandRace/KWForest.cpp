@@ -46,12 +46,30 @@ void AKWForest::Build(const FKWWorldData& Data)
 		return false;
 	};
 
+	// Podest und Blickachse der Siegerehrungs-Kamera freihalten (Lage wie in AKWCrowd::BuildFinishArea)
+	FVector2D Podium(1e9, 1e9), PodiumCam(1e9, 1e9);
+	if (Data.Track.Num() > 1)
+	{
+		const FVector End = Data.Track.Last();
+		const FVector D = End - Data.Track[Data.Track.Num() - 2];
+		const FVector2D Fwd = FVector2D(D.X, D.Y).GetSafeNormal();
+		const FVector2D Rgt(-Fwd.Y, Fwd.X);
+		Podium = FVector2D(End.X, End.Y) + Fwd * 1500.0 + Rgt * 800.0;
+		PodiumCam = Podium - Rgt * 780.0;
+	}
+	auto InPodiumArea = [&](const FVector& P)
+	{
+		const FVector2D Q(P.X, P.Y);
+		return FVector2D::DistSquared(Q, Podium) < FMath::Square(1300.0) || FVector2D::DistSquared(Q, PodiumCam) < FMath::Square(1000.0);
+	};
+
 	TArray<FTransform> TN, TF, S1, S2, S3, B1, B2;
 	for (const FKWTree& T : Data.Trees)
 	{
 		const float Sc = T.Scale;
 		const FRotator Yaw(0.f, T.YawDeg, 0.f);
 		const FVector P = T.Pos;
+		if (InPodiumArea(P)) continue;
 		const bool bNear = NearTrack(P);
 		if (T.Kind == 0)
 		{

@@ -183,7 +183,7 @@ void AKWTrack::BuildGate(float DistM, const FString& Text, const FLinearColor& C
 		T->SetText(FText::FromString(Text));
 		T->SetHorizontalAlignment(EHTA_Center);
 		T->SetVerticalAlignment(EVRTA_TextCenter);
-		T->SetWorldSize(70.f);
+		T->SetWorldSize(FMath::Min(70.f, 740.f / (0.58f * FMath::Max(Text.Len(), 1))));   // Schrift bleibt auf dem Banner
 		T->SetTextRenderColor(FColor::White);
 		// Text zeigt jeweils zur Fahrtrichtung hin bzw. von ihr weg
 		const FRotator TR = (Face < 0 ? R + FRotator(0, 180.f, 0) : R);

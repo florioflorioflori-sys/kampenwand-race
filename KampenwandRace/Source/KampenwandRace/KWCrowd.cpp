@@ -236,13 +236,13 @@ void AKWCrowd::BuildFinishArea()
 	}
 	// Rueckwand mit Spielname
 	const FVector Wall = PodiumC - PodiumFace * 160.f;
-	PropsDark->AddInstance(KWShapes::Between(Wall - Side * 340.f - Up * 20.f, Wall - Side * 340.f + Up * 360.f, 5.f));
-	PropsDark->AddInstance(KWShapes::Between(Wall + Side * 340.f - Up * 20.f, Wall + Side * 340.f + Up * 360.f, 5.f));
+	PropsDark->AddInstance(KWShapes::Between(Wall - Side * 340.f - Up * 20.f, Wall - Side * 340.f + Up * 520.f, 5.f));
+	PropsDark->AddInstance(KWShapes::Between(Wall + Side * 340.f - Up * 20.f, Wall + Side * 340.f + Up * 520.f, 5.f));
 	UInstancedStaticMeshComponent* WallISM = MakeISM(TEXT("PodiumWall"), KWShapes::Cube(), FLinearColor(0.03f, 0.1f, 0.3f));
-	WallISM->AddInstance(FTransform(Rot, Wall + Up * 230.f, FVector(0.06f, 6.8f, 2.4f)));
-	MakeText(TEXT("DOWNHILL KAMPENWAND"), Wall + PodiumFace * 5.f + Up * 300.f, Rot, 52.f, FColor::White);
-	MakeText(TEXT("OISCHI PRODUCTION"), Wall + PodiumFace * 5.f + Up * 240.f, Rot, 30.f, FColor(255, 215, 60));
-	MakeText(TEXT("SIEGEREHRUNG"), Wall + PodiumFace * 5.f + Up * 195.f, Rot, 24.f, FColor::White);
+	WallISM->AddInstance(FTransform(Rot, Wall + Up * 300.f, FVector(0.06f, 6.8f, 4.2f)));
+	MakeText(TEXT("DOWNHILL KAMPENWAND"), Wall + PodiumFace * 5.f + Up * 470.f, Rot, 48.f, FColor::White);
+	MakeText(TEXT("OISCHI PRODUCTION"), Wall + PodiumFace * 5.f + Up * 420.f, Rot, 30.f, FColor(255, 215, 60));
+	MakeText(TEXT("SIEGEREHRUNG"), Wall + PodiumFace * 5.f + Up * 383.f, Rot, 24.f, FColor::White);
 
 	// Reporter mit Kamera auf Stativ direkt hinter der Ziellinie
 	const FVector RepPos = GroundAt(F + Dir * 450.f - Right * 520.f);

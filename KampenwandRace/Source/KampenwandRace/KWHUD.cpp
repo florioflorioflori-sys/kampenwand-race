@@ -86,7 +86,6 @@ void AKWHUD::DrawHUD()
 		for (const AKWBike* B : Bikes) if (B) Top.Add(B);
 		Top.Sort([](const AKWBike& A, const AKWBike& B) { return A.Place < B.Place; });
 		Text(TEXT("SIEGEREHRUNG"), W * 0.5f, H * 0.06f, 3.2f * U, FLinearColor(1.f, 0.84f, 0.2f), true);
-		Text(TEXT("Downhill Kampenwand"), W * 0.5f, H * 0.14f, 1.4f * U, FLinearColor::White, true);
 		const float Y = H * 0.74f;
 		DrawRect(FLinearColor(0, 0, 0, 0.55f), W * 0.5f - 330.f * U, Y - 16.f * U, 660.f * U, (Top.Num() * 40.f + 70.f) * U);
 		for (int32 i = 0; i < Top.Num(); ++i)
